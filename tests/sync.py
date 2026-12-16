@@ -100,6 +100,27 @@ with sync_playwright() as p:
     ev(Path("tests/compat.js").read_text())
     print("OK · RPC ausente, erro de permissão e retomada de confirmação")
     print("OK · migração automática de lançamento pendente e lugar, sem compartilhamento")
+    ev("""()=>{
+        localStorage.clear();
+        localStorage.setItem(LEGADO, "{");
+    }""")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("S.lancamentos.length===1 && !writes && localStorage.getItem(LEGADO)==='{' && !$('#avisoLegado').hidden")
+    ev("""()=>{
+        localStorage.clear();
+        localStorage.teste="b";
+        localStorage.setItem(LEGADO,JSON.stringify({lancamentos:[registro.estado.lancamentos[0],{id:"fora",data:"2025-08-12",valor:5,fonte:"uber",estado:"confirmado"}]}));
+        vincularLegado(null);
+    }""")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("!S.lancamentos.length && !writes && !$('#avisoLegado').hidden")
+    ev("localStorage.teste='a'")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("registro.estado.lancamentos.length===2 && writes===1 && $('#avisoLegado').hidden")
+    print("OK · cópia ilegível preservada e migração sem sessão após identificar a conta")
     assert not errors,errors
     print("OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta")
     browser.close()

@@ -142,4 +142,22 @@
     );
     conferir(iguais(reparado, normalizar(reparado)), "reabertura sem duplicar");
   }
+  const anterior = normalizar({
+    settings: { ativas: { uber: true, bolo: false } },
+  });
+  const alterado = normalizar({ settings: { ativas: { uber: true } } });
+  const novo = normalizar({
+    settings: { ativas: { uber: false, bolo: false } },
+  });
+  for (const [local, remoto] of [
+    [alterado, novo],
+    [novo, alterado],
+  ]) {
+    conferir(
+      iguais(fundirEstados(local, remoto, anterior).settings.ativas, {
+        uber: false,
+      }),
+      "chave removida",
+    );
+  }
 };

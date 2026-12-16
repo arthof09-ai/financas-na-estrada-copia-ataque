@@ -694,7 +694,7 @@ function exportarBackup() {
   a.download = "financas-na-estrada-backup-" + hojeISO() + ".json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast("Backup guardado ");
+  toast("Backup guardado");
 }
 
 /* ================= interface: base ================= */
@@ -1106,7 +1106,7 @@ function classificarPix(id) {
 
         guardar();
         fecharModal();
-        toast("Pix classificado ");
+        toast("Pix classificado");
         render();
       }),
   );
@@ -1163,7 +1163,7 @@ function dividirPix(id) {
     for (const x of partes) aplicarPartePix(p, x.f, x.v, p.nota || "");
     guardar();
     fecharModal();
-    toast("Pix dividido ");
+    toast("Pix dividido");
     render();
   };
 }
@@ -1187,7 +1187,7 @@ function boloPixChegou(vendaId) {
       });
       v.estado = "casada";
       guardar();
-      toast("Venda confirmada ");
+      toast("Venda confirmada");
       render();
     },
   );
@@ -1243,7 +1243,7 @@ function editarLancamento(id) {
     atualizarVenda(l);
     guardar();
     fecharModal();
-    toast("Lançamento atualizado ");
+    toast("Lançamento atualizado");
     render();
   };
   $("#eApagar").onclick = () =>
@@ -1273,7 +1273,7 @@ function textoVencimento(v) {
     return `Venceu ${dataCurta(v.due)} (há ${-v.dias} dias)${parc}`;
   if (v.estado === "hoje") return `Vence HOJE (${dataCurta(v.due)})${parc}`;
   if (v.estado === "perto")
-    return `⏰ Vence em ${v.dias} dias (${dataCurta(v.due)})${parc}`;
+    return `Vence em ${v.dias} dias (${dataCurta(v.due)})${parc}`;
   return `Vence ${dataCurta(v.due)} (faltam ${v.dias} dias)${parc}`;
 }
 function renderContas() {
@@ -1375,7 +1375,7 @@ function renderContas() {
           c.pagoCiclo,
         ).ciclo;
         guardar();
-        toast("Cartão marcado como pago Até ao mês que vem, sem avisos.");
+        toast("Cartão marcado como pago.");
         render();
       }),
   );
@@ -1393,7 +1393,9 @@ function renderContas() {
         const c = S.compromissos.find((x) => x.id === b.dataset.pagaComp);
         c.pagoCiclo = vencimentoCompromisso(c, hojeISO()).ciclo;
         guardar();
-        toast("Conta fixa marcada Sem avisos até ao mês que vem.");
+        toast(
+          c.tipo === "receita" ? "Recebimento registrado." : "Conta fixa paga.",
+        );
         render();
       }),
   );
@@ -1793,7 +1795,7 @@ function renderCalendario() {
         if (v > 0) S.kmMes[mes] = v;
         else S.kmMes[mes] = 0;
         guardar();
-        toast("Km do mês guardado ");
+        toast("Km do mês guardado");
         render();
       };
     const bh = $("#calHorasSalvar");
@@ -1804,7 +1806,7 @@ function renderCalendario() {
         if (v > 0) S.horasMes[mes] = v;
         else S.horasMes[mes] = 0;
         guardar();
-        toast("Horas do mês guardadas ");
+        toast("Horas do mês guardadas");
         render();
       };
   } else {
@@ -1854,7 +1856,7 @@ function blocoRecorde(titulo, R) {
   if (!R) return "";
   const fontesRec = catalogo().map((f) => [
     f,
-    `Diária · ${esc(FONTES[f].nome)}`,
+    `Diária · ${esc(FONTES[f].nome)}${f === "uber99" ? " (antes da separação)" : ""}`,
   ]);
   if (
     !fontesRec.some(([f]) => R.porFonte[f]) &&
@@ -1995,7 +1997,7 @@ function renderMetas() {
         <div class="campo"><label>Teste: extra de folga (a hora extra da semana)</label>
           <button type="button" class="btn peq" id="extraBtn"></button></div>
         <div class="campo"><label>Quantas folgas por semana? (só o número, sem dia fixo)</label><input id="mFolgasSemana" type="number" inputmode="numeric" min="0" max="6" value="${S.settings.folgasPorSemana == null ? 2 : S.settings.folgasPorSemana}"></div>
-        <p class="pequeno">Com o teste ligado: no fim da semana, os dias que você trabalhou <b>além do plano</b> — os de <b>menor ganho</b> — viram ⭐ extra e <b>não contam na meta da semana</b>. No dia e no mês, tudo continua igual. Desligar volta tudo ao que era.</p>
+        <p class="pequeno">Com o teste ligado: no fim da semana, os dias que você trabalhou <b>além do plano</b> — os de <b>menor ganho</b> — viram extra e <b>não contam na meta da semana</b>. No dia e no mês, tudo continua igual. Desligar volta tudo ao que era.</p>
       </div>
       <div class="modal-botoes"><button class="btn sec" id="mCanc">Voltar</button><button class="btn" id="mSalvar">Salvar</button></div>`);
     const pintar = () => {
@@ -2072,7 +2074,7 @@ function renderMetas() {
       );
       guardar();
       fecharModal();
-      toast("Meta guardada ");
+      toast("Meta guardada");
       render();
     };
   };
@@ -2082,7 +2084,7 @@ function renderMetas() {
     if (v > 0) S.kmMes[mes] = v;
     else S.kmMes[mes] = 0;
     guardar();
-    toast("Km do mês guardado ");
+    toast("Km do mês guardado");
     render();
   };
   $("#horasMesSalvar").onclick = () => {
@@ -2091,7 +2093,7 @@ function renderMetas() {
     if (v > 0) S.horasMes[mes] = v;
     else S.horasMes[mes] = 0;
     guardar();
-    toast("Horas do mês guardadas ");
+    toast("Horas do mês guardadas");
     render();
   };
   const recordes = $("#tela-metas").lastElementChild;
@@ -2104,7 +2106,7 @@ function renderMetas() {
   if (btnRB)
     btnRB.onclick = () => {
       const nomes = {
-        diaria_uber: "Diária Uber/99",
+        diaria_uber: "Diária Uber/99 (antes da separação)",
         diaria_bolo: `Diária de ${esc(nomeProduto())}`,
         diaria_empresa: "Diária empresa",
         diaria_total: "Diária total",
@@ -2131,7 +2133,7 @@ function renderMetas() {
         });
         guardar();
         fecharModal();
-        toast("Recordes guardados ");
+        toast("Recordes guardados");
         render();
       };
     };
@@ -2180,7 +2182,7 @@ function renderPerfil() {
   </div>
   <div class="grupo">
     <h2>Sobre</h2>
-    <p class="pequeno">Finanças na Estrada · Versão ${BUILD_APP} · revisão 2. A jornada muda às 04h. As médias monetárias são exibidas em centavos.
+    <p class="pequeno">Finanças na Estrada · Versão ${BUILD_APP} · revisão ${REVISAO_APP}. A jornada muda às 04h. As médias monetárias são exibidas em centavos.
 </p>
   </div>`;
   ligarPerfil();
@@ -2203,7 +2205,7 @@ function renderPerfil() {
       return toast("Mantenha uma fonte ativa.");
     ativarFonte("bolo", $("#pProdutoAtivo").checked);
     guardar();
-    toast("Configurações guardadas ");
+    toast("Configurações guardadas");
     render();
   };
   if ($("#pSair"))
@@ -2513,7 +2515,7 @@ function fecharDia() {
     else S.dias[dia] = { km: 0, horas: 0 };
     guardar();
     fecharModal();
-    toast("Dia fechado Bom descanso!");
+    toast("Dia fechado. Bom descanso!");
     render();
   };
 }
@@ -2541,7 +2543,8 @@ let sb = null,
    A partir da v6, o app lê versao-app.json do servidor (sem cache) ao
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
-const BUILD_APP = 40;
+const BUILD_APP = 40,
+  REVISAO_APP = 2;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {
@@ -2550,14 +2553,19 @@ async function verificarVersaoApp() {
     if (!r.ok) return;
     const j = await r.json();
     const servidor = parseInt(j && (j.build || j.versao), 10) || 0;
-    if (servidor > BUILD_APP && !emEdicao()) {
+    const revisao = Number(j?.revisao) || 0;
+    if (
+      (servidor > BUILD_APP ||
+        (servidor === BUILD_APP && revisao > REVISAO_APP)) &&
+      !emEdicao()
+    ) {
       if (
-        sessionStorage.getItem("recarregouPara") === String(servidor) &&
+        sessionStorage.getItem("recarregouPara") === servidor + "." + revisao &&
         sessionStorage.getItem("ultimaRecarga") > Date.now() - 60000
       )
         return;
       sessionStorage.setItem("ultimaRecarga", Date.now());
-      sessionStorage.setItem("recarregouPara", String(servidor));
+      sessionStorage.setItem("recarregouPara", servidor + "." + revisao);
       try {
         const reg = await navigator.serviceWorker.getRegistration();
         await reg?.update();
@@ -2726,7 +2734,7 @@ async function ativarPush() {
     );
     if (error) throw error;
     localStorage.removeItem(CHAVE + ".semPush");
-    toast("Notificações ativadas ");
+    toast("Notificações ativadas");
   } catch (e) {
     avisoSimples(
       "Não consegui ativar",

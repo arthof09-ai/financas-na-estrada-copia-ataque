@@ -315,7 +315,20 @@ function fundirEstados(
     if (n === undefined || iguais(n, b) || iguais(l, n)) return l;
     if ([l, n].every((v) => v && typeof v === "object" && !Array.isArray(v))) {
       const out = { ...n };
+      // Só estes mapas completos admitem exclusão por omissão de uma chave.
+      // Lançamentos e demais listas continuam exigindo o ID em apagados.
+      const completo = [
+        "anos",
+        "settings.fontes",
+        "settings.ativas",
+        "settings.diasPorMes",
+      ].includes(caminho.join("."));
+      if (completo && b) {
+        for (const k of Object.keys(b))
+          if (!Object.hasOwn(l, k) && iguais(n[k], b[k])) delete out[k];
+      }
       for (const k of Object.keys(l)) {
+        if (completo && !Object.hasOwn(n, k) && iguais(l[k], b?.[k])) continue;
         if (["__proto__", "prototype", "constructor"].includes(k)) continue;
         const r = unir(l[k], n[k], b?.[k], [...caminho, k]);
         if (r !== undefined) out[k] = r;
@@ -430,6 +443,7 @@ function guardar() {
 }
 // O build 39 gravava as duas chaves sem ID. Vincule-as uma única vez,
 // antes de abrir uma nova sessão OAuth. Nunca as reivindique na demonstração.
+let avisoMigracao = "";
 const MARCA39 = LEGADO + ".migracao39";
 function vincularLegado(usuario) {
   if (
@@ -457,8 +471,19 @@ function migrarLegado(remoto) {
   )
     return;
   const raw = localStorage.getItem(LEGADO);
-  const original = raw ? JSON.parse(raw) : null;
-  const antigo = original ? normalizar(original) : null;
+  let original, antigo;
+  avisoMigracao = "";
+  if (raw !== null) {
+    try {
+      original = JSON.parse(raw);
+      antigo = normalizar(original);
+    } catch (e) {
+      if (!(e instanceof SyntaxError || e instanceof EstadoIlegivel)) throw e;
+      avisoMigracao =
+        "Não foi possível ler a cópia do build 39. Ela foi preservada neste aparelho e pode conter lançamentos pendentes.";
+      return;
+    }
+  }
   // Sessão encerrada ao atualizar: aguardar a primeira leitura autenticada
   // que reconheça IDs da cópia antiga. Não entregar finanças a outra conta.
   if (!marca.usuario) {
@@ -467,7 +492,11 @@ function migrarLegado(remoto) {
       ...remoto.apagados,
       ...listas.flatMap((k) => remoto[k].map((x) => x.id)),
     ]);
-    if (!listas.some((k) => antigo[k].some((x) => ids.has(x.id)))) return;
+    if (!listas.some((k) => antigo[k].some((x) => ids.has(x.id)))) {
+      avisoMigracao =
+        "Há uma cópia antiga neste aparelho. Como ainda não foi possível identificar a conta, ela continua guardada separadamente.";
+      return;
+    }
     marca.usuario = sessao.user.id;
     localStorage.setItem(MARCA39, JSON.stringify(marca));
   }

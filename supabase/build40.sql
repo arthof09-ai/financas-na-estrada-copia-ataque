@@ -3,18 +3,12 @@
 begin;
 create or replace function public.revisao_estado_v40()
 returns trigger language plpgsql set search_path = '' as $$
-declare k text;
 begin
   new.atualizado_em := greatest(clock_timestamp(), old.atualizado_em + interval '1 microsecond');
-  -- Um cliente anterior desconhece esses mapas. Não perder chaves recém-criadas.
-  foreach k in array array['fontes','ativas','diasPorMes'] loop
-    if jsonb_typeof(old.estado->'settings'->k)='object' then
-      new.estado := jsonb_set(new.estado, array['settings',k],
-        (old.estado->'settings'->k) || coalesce(new.estado->'settings'->k,'{}'::jsonb));
-    end if;
-  end loop;
-  new.estado := jsonb_set(new.estado, '{anos}', coalesce(old.estado->'anos','{}'::jsonb)
-    || coalesce(new.estado->'anos','{}'::jsonb));
+  -- O guardião 39 já preserva os mapas omitidos por clientes antigos.
+  -- Um mapa enviado é a versão completa, inclusive quando está vazio.
+  -- Remover também credenciais antigas que o guardião possa ter recolocado.
+  new.estado := new.estado #- '{settings,pluggyId}' #- '{settings,pluggySecret}';
   return new;
 end $$;
 drop trigger if exists trg_revisao_estado_v40 on public.estados;
@@ -91,7 +85,10 @@ begin
        select coalesce(e.estado->'settings'->'fontes'->fonte->>'nome',case fonte
          when 'f99' then '99' when 'uber99' then 'Uber/99' when 'hforte' then 'Empresa'
          when 'bolo' then coalesce(e.estado->'settings'->>'produtoNome','Produto')
-         else initcap(fonte) end) nome,sum(valor) v from atual group by fonte
+         else initcap(fonte) end) nome,sum(saldo) v
+       from (select d,fonte,sum(valor) saldo from atual
+             where fonte <> 'ajuste' group by d,fonte having sum(valor)>0) dias_fonte
+       group by fonte
      ) f) fontes
   from atual
  ) a;

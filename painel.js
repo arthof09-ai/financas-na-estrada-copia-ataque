@@ -383,10 +383,12 @@ function irPara(secao) {
   window.scrollTo(0, 0);
 }
 function render() {
-  $("#avisoLegado").hidden = !S.revisaoLegado?.length;
-  $("#avisoLegado").textContent = S.revisaoLegado?.length
-    ? `${S.revisaoLegado.length} dados antigos precisam de revisão. Os originais estão no backup em Perfil e ficaram fora dos cálculos.`
-    : "";
+  $("#avisoLegado").hidden = !avisoMigracao && !S.revisaoLegado?.length;
+  $("#avisoLegado").textContent =
+    avisoMigracao ||
+    (S.revisaoLegado?.length
+      ? `${S.revisaoLegado.length} dados antigos precisam de revisão. Os originais estão no backup em Perfil e ficaram fora dos cálculos.`
+      : "");
   const sec = UI.secao,
     dia = UI.dia,
     hoje = hojeISO(),

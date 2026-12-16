@@ -56,6 +56,26 @@ await sql("set app.email='arth.of.09@gmail.com'");
 const [r] = await query("select * from dono_resumo_v40('2025-08')");
 assert.equal(+r.total_geral, 96.23);
 assert.equal(r.por_fonte.Frete, 84.23);
+await sql(`set app.uid='${um}';
+update estados set estado=estado ||
+ '{"anos":{"2024":{},"2025":{}},"settings":{"pluggyId":"antigo","pluggySecret":"teste",
+ "ativas":{"r_a":true,"uber":true},"diasPorMes":{"2025-08":24,"2025-09":23}},
+ "lancamentos":[{"id":"aj","data":"2025-08-11","valor":15,"fonte":"ajuste","deFonte":"uber","estado":"confirmado"}]}'::jsonb;
+update estados set estado=estado #- '{settings,fontes,r_a}' #- '{settings,ativas,r_a}'
+ #- '{settings,diasPorMes,2025-08}' #- '{anos,2024}';`);
+const [{ estado }] = await query("select estado from estados");
+assert.deepEqual(estado.anos, { 2025: {} });
+assert.deepEqual(estado.settings, {
+  fontes: {},
+  ativas: { uber: true },
+  diasPorMes: { "2025-09": 23 },
+});
+const [ajustado] = await query("select * from dono_resumo_v40('2025-08')");
+assert.equal(+ajustado.total_mes, 81.23);
+assert.equal(ajustado.por_fonte.Uber, 12);
+console.log(
+  "OK · remoções dos mapas, chaves antigas e ajuste sem ganho no dia",
+);
 console.log(
   "OK · RLS, confirmação repetida, data, guardião, fonte e resumo restrito",
 );

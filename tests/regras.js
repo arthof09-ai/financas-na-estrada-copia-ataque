@@ -19,6 +19,12 @@
       });
       cacheDados = null;
     };
+    check(
+      blocoRecorde("Geral", {
+        porFonte: { uber99: { valor: 22, ref: data } },
+      }).includes("Uber/99 (antes da separação)"),
+      "rótulo legado",
+    );
     S.historico = [{ mes, total: 800, km: 400, dias: 4 }];
     add("ajuste", 8, "f99");
     check(
