@@ -120,8 +120,8 @@ with sync_playwright() as pw:
       let r=fundirEstados(l,n,b);
       if(r.lancamentos[0].valor!==7||!r.anos[2025]||r.settings.metaMes!==9)throw Error('merge');
       n.lancamentos[0].valor=8;
-      let ok=false;try{fundirEstados(l,n,b)}catch(e){ok=e instanceof Conflito}
-      if(!ok)throw Error('conflito');
+      const conflitos=[];fundirEstados(l,n,b,conflitos);
+      if(conflitos.length!==1)throw Error('conflito');
       n.apagados=['abc'];if(fundirEstados(l,n,b).lancamentos.length)throw Error('exclusão');
     }""")
     print("Fusão, conflito e exclusão OK")

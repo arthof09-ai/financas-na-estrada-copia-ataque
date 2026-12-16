@@ -173,7 +173,7 @@ const canon = (v) =>
       : x,
   );
 const iguais = (a, b) => a === b || canon(a) === canon(b);
-function fundirEstados(local, nuvem, base = estadoVazio(), preferencia) {
+function fundirEstados(local, nuvem, base = estadoVazio(), divergencias=[], escolha=null) {
   const apag = new Set([...local.apagados, ...nuvem.apagados]);
   function unir(l, n, b, caminho) {
     if (l === undefined) return n;
@@ -183,13 +183,17 @@ function fundirEstados(local, nuvem, base = estadoVazio(), preferencia) {
       const out = { ...n };
       for (const k of Object.keys(l)) {
         if (["__proto__", "prototype", "constructor"].includes(k)) continue;
-        const r = unir(l[k], n[k], b?.[k], caminho + "." + k);
+        const r = unir(l[k], n[k], b?.[k], [...caminho,k]);
         if (r !== undefined) out[k] = r;
       }
       return out;
     }
-    if (preferencia) return preferencia === "local" ? l : n;
-    throw new Conflito(caminho, l, n);
+    // A decisão vale só para este campo e este par de valores. Se um dos
+    // aparelhos mudou de novo desde o clique, voltar a apresentar a diferença.
+    if(escolha&&iguais(escolha.caminho,caminho)&&iguais(escolha.local,l)&&iguais(escolha.nuvem,n))
+      return escolha.usar==="local"?l:n;
+    divergencias.push({caminho,local:l,nuvem:n,base:b});
+    return n;
   }
   const out = { ...nuvem, apagados: [...apag] };
   for (const [k, key] of Object.entries(chaveLista)) {
@@ -199,7 +203,7 @@ function fundirEstados(local, nuvem, base = estadoVazio(), preferencia) {
     for (const item of local[k]) {
       const id = key(item);
       if (listas.includes(k) && apag.has(id)) continue;
-      const v = unir(item, m.get(id), b.get(id), k + "." + id);
+      const v = unir(item, m.get(id), b.get(id), [k,id]);
       if (v) m.set(id, v);
     }
     out[k] = [...m.values()].filter(
@@ -207,23 +211,32 @@ function fundirEstados(local, nuvem, base = estadoVazio(), preferencia) {
     );
   }
   for (const k of Object.keys(local))
-    if (!Object.hasOwn(chaveLista, k) && k !== "apagados") {
-      out[k] = unir(local[k], nuvem[k], base[k], k);
+    if (!Object.hasOwn(chaveLista, k) && !["apagados","revisaoLegado","__proto__","constructor","prototype"].includes(k)) {
+      out[k] = unir(local[k], nuvem[k], base[k], [k]);
     }
+  const historico=[...(local.revisaoLegado||[]),...(nuvem.revisaoLegado||[])];
+  if(historico.length)out.revisaoLegado=[...new Map(historico.map(x=>[canon(x),x])).values()];
   return out;
 }
-class Conflito extends Error {
-  constructor(campo, local, nuvem) {
-    super(campo);
-    this.local = local;
-    this.nuvem = nuvem;
-  }
+// Repor no aparelho apenas os campos que continuam em disputa. Chaves
+// de linhas são IDs estáveis, mesmo se o guardião mudou a ordem da lista.
+function aplicarCampo(estado,caminho,valor){
+ const [colecao,id,...partes]=caminho;
+ let alvo=estado, chaves=caminho;
+ if(Object.hasOwn(chaveLista,colecao)){
+   alvo=estado[colecao].find(item=>chaveLista[colecao](item)===id);
+   chaves=partes;
+ }
+ if(!alvo||!chaves.length)return;
+ for(const k of chaves.slice(0,-1)){if(!objeto(alvo[k]))alvo[k]={};alvo=alvo[k]}
+ if(valor===undefined)delete alvo[chaves.at(-1)];
+ else alvo[chaves.at(-1)]=structuredClone(valor);
 }
 let baseSync = estadoVazio(),
   pendente = false,
   revisaoLocal = 0,
   enviando = null,
-  conflito = null,
+  conflitos = [],
   bancoErro = false;
 let estadoPersistido = true,
   limpando = false;
@@ -233,7 +246,7 @@ function persistir() {
       CHAVE,
       JSON.stringify({
         estado: S,
-        migrando39,
+        conflitos,
         base: pendente ? baseSync : null,
         pendente,
         banco: DEMO ? bancoPendentes : undefined,
@@ -265,7 +278,7 @@ function vincularLegado(usuario) {
  const callback = /(?:[?#&])(access_token|code)=/.test(location.hash+location.search);
  localStorage.setItem(MARCA39,JSON.stringify({usuario:callback?null:usuario, concluida:false}));
 }
-let migrando39=false;
+
 function migrarLegado(remoto) {
  if(DEMO)return;
  const marca=JSON.parse(localStorage.getItem(MARCA39)||"null");
@@ -291,11 +304,11 @@ function migrarLegado(remoto) {
      localStorage.setItem(CHAVE+".pluggy", JSON.stringify({pluggyId:st.pluggyId,pluggySecret:st.pluggySecret}));
    // A cópia por conta pode já conter alterações do build 40 em teste.
    if(localStorage.getItem(CHAVE)){
-     S=fundirEstados(antigo,S,estadoVazio(),"nuvem");
+     S=fundirEstados(antigo,S,estadoVazio());
    }else{
      S=antigo;
      baseSync=estadoVazio();
-     migrando39=true;
+
    }
    cacheDados=null;
    pendente=true;
@@ -315,7 +328,7 @@ function carregar() {
   const d = JSON.parse(raw);
   S = normalizar(d.estado);
   pendente = !!d.pendente;
-  migrando39=!!d.migrando39;
+  conflitos=d.conflitos||[];
   baseSync = d.base?normalizar(d.base):structuredClone(S);
   if (DEMO) bancoPendentes = d.banco || [];
 }
@@ -324,23 +337,23 @@ function mostrarAvisoNuvem(
 ) {
   $("#avisoNuvem span").textContent = msg;
   $("#avisoNuvem").hidden = false;
-  $("#btnRetentarNuvem").textContent = conflito ? "Revisar" : "Tentar de novo";
+  $("#btnRetentarNuvem").textContent = conflitos.length ? "Revisar" : "Tentar de novo";
 }
-function revisarConflito() {
-  if (!conflito) return atualizar();
-  const c = conflito;
-  abrirModal(`<h3>Alterações em dois aparelhos</h3><p>Primeira diferença em ${esc(c.message)}.</p>
- <p>Aqui · ${esc(canon(c.local))}</p><p>Na nuvem · ${esc(canon(c.nuvem))}</p>
- <p>Salve uma cópia antes de escolher qual versão usar nos campos em conflito. Os demais dados serão combinados.</p>
- <button class="btn sec" id="salvarCopia">Exportar backup</button><div class="modal-botoes"><button class="btn" data-resolver="local">Usar este aparelho</button><button class="btn" data-resolver="nuvem">Usar nuvem</button></div>`);
-  $("#salvarCopia").onclick = exportarBackup;
-  $$("[data-resolver]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        fecharModal();
-        sincronizarEntrada(b.dataset.resolver);
-      }),
-  );
+function revisarConflito(){
+ if(!conflitos.length)return atualizar();
+ const nomes={metaMes:"Meta mensal",diasPlanejados:"Dias planejados",custoBolo:"Custo unitário",precoBolo:"Preço base",folgasSemana:"Folgas da semana"};
+ abrirModal(`<h3>Revisar alterações</h3><p>Os demais dados continuam sincronizando. Escolha um valor para cada campo.</p>
+ ${conflitos.map((c,i)=>`<div class="campo"><b>${esc(nomes[c.caminho.at(-1)]||c.caminho.join(" · "))}</b>
+ <div class="seg"><button data-campo="${i}" data-resolver="local">Aparelho<small>${esc(canon(c.local))}</small></button>
+ <button data-campo="${i}" data-resolver="nuvem">Nuvem<small>${esc(canon(c.nuvem))}</small></button></div></div>`).join("")}
+ <button class="btn sec" id="salvarCopia">Exportar backup</button>`);
+ $("#salvarCopia").onclick=exportarBackup;
+ $$("[data-resolver]").forEach(b=>b.onclick=async()=>{
+   const escolha={...conflitos[Number(b.dataset.campo)],usar:b.dataset.resolver};
+   fecharModal();
+   if(enviando)await enviando;
+   if(await sincronizarEntrada(escolha)&&conflitos.length&&!emEdicao())revisarConflito();
+ });
 }
 function sincronizarEntrada(preferencia) {
   if (!sb || !sessao) return Promise.resolve(false);
@@ -382,8 +395,9 @@ async function sincronizar(preferencia) {
         throw new EstadoIlegivel("A cópia esperada não foi encontrada na nuvem.");
       if (emEdicao()) return false;
       const seq = revisaoLocal;
+      const diferencas=[];
       const combinado = pendente
-        ? fundirEstados(S, remoto, baseSync, preferencia)
+        ? fundirEstados(S, remoto, baseSync, diferencas, preferencia)
         : remoto;
       let confirmado = remoto;
       if (pendente && !iguais(combinado, remoto)) {
@@ -405,40 +419,40 @@ async function sincronizar(preferencia) {
         confirmado = normalizar(res.data.estado);
       }
       if (sessao?.user.id !== usuario) return false;
-      conflito = null;
+
       if (seq !== revisaoLocal || emEdicao()) {
         // O formulário ainda referencia objetos de S. Não substituí-los enquanto estiver aberto.
         if (seq !== revisaoLocal) continue;
         return false;
       }
-      const mudou = !iguais(confirmado, S);
-      S = confirmado;
-      cacheDados = null;
-      baseSync = structuredClone(S);
-      pendente = false;
-      migrando39=false;
-      ultimaSyncOk = new Date();
-      $("#avisoNuvem").hidden = true;
+      const tinhaPendencia=pendente;
+      conflitos=diferencas;
+      baseSync=structuredClone(confirmado);
+      for(const c of conflitos){
+        aplicarCampo(confirmado,c.caminho,c.local);
+        aplicarCampo(baseSync,c.caminho,c.base);
+      }
+      const mudou=!iguais(confirmado,S);
+      S=confirmado;
+      cacheDados=null;
+      pendente=conflitos.length>0;
+      ultimaSyncOk=new Date();
+      if(pendente)mostrarAvisoNuvem("Há diferenças para revisar. Os demais dados foram sincronizados.");
+      else $("#avisoNuvem").hidden=true;
       persistir();
-      if (mudou || UI.secao === "perfil") render();
-      else if ($("#sideFooter .flex"))
-        $("#sideFooter .flex").innerHTML = ic("cloud-check") + "Sincronizado";
+      if(mudou||tinhaPendencia||UI.secao==="perfil")render();
+      else if($("#sideFooter .flex"))$("#sideFooter .flex").innerHTML=ic("cloud-check")+"Sincronizado";
       return true;
     }
     throw Error("Revisão mudou");
   } catch (e) {
     if(e instanceof EstadoIlegivel){mostrarAvisoNuvem(e.message+" O envio foi suspenso para proteger a cópia.");return false}
-    conflito = e instanceof Conflito ? e : null;
-    mostrarAvisoNuvem(
-      conflito
-        ? "Há edições diferentes no mesmo campo. Revise antes de enviar."
-        : "Nuvem indisponível. Confira a conexão. Alterações locais aguardam sincronização.",
-    );
+    mostrarAvisoNuvem("Nuvem indisponível. Suas alterações continuam neste aparelho.");
     return false;
   }
 }
 async function sairDaConta() {
-  if (pendente && !(await sincronizarEntrada()))
+  if (pendente && (!(await sincronizarEntrada())||pendente))
     return toast("Sincronize as alterações antes de sair.");
   try {
     const { sub } = await estadoPush();

@@ -57,10 +57,27 @@ with sync_playwright() as p:
     assert ev("writes===1&&pendente&&S.lancamentos[0].valor===10")
     ev("gravacaoOk=true;corrida=true;sincronizarEntrada()")
     assert ev("!pendente&&registro.estado.lancamentos.length===2&&registro.estado.lancamentos.find(l=>l.id==='a').valor===10")
-    ev("S.settings.metaMes=8900;guardar();registro.estado.settings.metaMes=9500;sincronizarEntrada()")
-    assert ev("conflito!==null&&pendente&&registro.estado.settings.metaMes===9500")
-    ev("sincronizarEntrada('local')")
-    assert ev("registro.estado.settings.metaMes===8900")
+    ev("""()=>{
+        S.settings.metaMes=8900;S.settings.diasPlanejados=19;
+        S.lancamentos.find(l=>l.id==='a').valor=34;
+        S.lancamentos.push({id:'novo',data:'2025-09-08',valor:38,fonte:'uber',estado:'confirmado'});
+        guardar();
+        Object.assign(registro.estado.settings,{metaMes:9500,diasPlanejados:20});
+        registro.estado.lancamentos.find(l=>l.id==='a').valor=41;
+        return sincronizarEntrada()
+    }""")
+    assert ev("conflitos.length===3&&pendente&&registro.estado.settings.metaMes===9500")
+    assert ev("registro.estado.lancamentos.some(x=>x.id==='novo')&&S.settings.metaMes===8900")
+    ev("carregar();S.lancamentos.push({id:'depois',data:'2025-09-10',valor:12,fonte:'uber',estado:'confirmado'});guardar();sincronizarEntrada()")
+    assert ev("conflitos.length===3&&registro.estado.lancamentos.some(x=>x.id==='depois')")
+    ev("sincronizarEntrada({...conflitos.find(c=>c.caminho.at(-1)==='metaMes'),usar:'local'})")
+    assert ev("registro.estado.settings.metaMes===8900&&conflitos.length===2")
+    ev("sincronizarEntrada({...conflitos.find(c=>c.caminho.at(-1)==='diasPlanejados'),usar:'nuvem'})")
+    assert ev("S.settings.diasPlanejados===20&&conflitos.length===1")
+    ev("revisarConflito()")
+    page.click('[data-resolver=local]')
+    page.wait_for_function("!pendente",timeout=3000)
+    assert ev("registro.estado.lancamentos.find(l=>l.id==='a').valor===34")
     ev("localStorage.teste='b'")
     page.reload()
     page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
