@@ -1,3 +1,4 @@
+from pathlib import Path
 """Testes locais do PWA. Executar da raiz com python tests/app.py."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -97,7 +98,7 @@ with sync_playwright() as pw:
     assert ev("vencimentoCompromisso({vencDia:31,parcelasTotal:2,inicioCiclo:'2024-01',pagoCiclo:'2024-02'},'2024-02-29').quitado")
     assert ev("proximoVencimento(31,'2024-02-15',null).due")=="2024-02-29"
     assert ev("vencimentoCompromisso({vencDia:1,parcelasTotal:3,inicioCiclo:'2027-01'},'2026-12-30').futura")
-    assert ev("!semana(hojeISO()).includes('R$/km da semana')")
+    assert ev("semana(hojeISO()).includes('R$/km da semana')")
     page.context.set_offline(True)
     page.reload()
     page.wait_for_selector(".hero")
@@ -108,6 +109,8 @@ with sync_playwright() as pw:
     click('[data-demo="2"]')
     page.wait_for_function("perfilDemo===2")
     assert ev("fontesVisiveis()")==["uber"]
+    ev(Path("tests/regras.js").read_text())
+    print("OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano")
     assert ev("!souDono() && !S.settings.testeExtraFolga")
     print("Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK")
     ev("""()=>{

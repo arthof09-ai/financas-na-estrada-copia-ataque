@@ -363,7 +363,7 @@ function calcRecordes(linhas, boloExtra, kmMeses, mesesFechados) {
   const mesTotal = Object.assign({}, mes);
   const kmMesRec = Object.assign({}, kmMeses || {});
   for (const mf of mesesFechados || []) {
-    if (mesTotal[mf.mes] === undefined) mesTotal[mf.mes] = mf.total;
+    mesTotal[mf.mes] = mf.total;
     if (!kmMesRec[mf.mes] && mf.km) kmMesRec[mf.mes] = mf.km;
   }
   for (const m in mesTotal) {
@@ -548,25 +548,24 @@ function paramsMeta(diaRef, ganhoAte, ganhoH) {
 }
 
 function recordesAtuais() {
-  const porDia = {};
-  for (const l of S.lancamentos) {
-    if (l.fonte === "gasto" || l.estado !== "confirmado") continue;
-    const fEfetiva = l.fonte === "ajuste" && l.deFonte ? l.deFonte : l.fonte;
-    const k = l.data + "|" + fEfetiva;
-    porDia[k] = porDia[k] || { data: l.data, fonte: fEfetiva, total: 0 };
-    porDia[k].total = r2(
-      porDia[k].total + (l.fonte === "ajuste" ? -l.valor : l.valor),
-    );
+  const porDia=[];
+  for(const [data,d] of indice().dias){
+    let soma=0;
+    for(const [fonte,total] of Object.entries(d.fontes)){
+      porDia.push({data,fonte,total});soma=r2(soma+total);
+    }
+    const diferenca=r2(d.entrou-soma);
+    if(diferenca)porDia.push({data,fonte:"ajuste",total:diferenca});
   }
   const boloExtra = S.vendasBolo
     .filter((v) => v.estado === "aguardando")
     .map((v) => ({ data: v.data, total: v.valor }));
 
   const calc = calcRecordes(
-    Object.values(porDia),
+    porDia,
     boloExtra,
     S.kmMes,
-    S.historico,
+    S.historico.map(h=>detalheMesDados(h.mes)).filter(d=>d.importado).map(d=>d.importado),
   );
   return juntarRecordes(S.recordesBase, calc);
 }
@@ -854,8 +853,6 @@ function tentarCasamento(venda) {
     .filter(
       (p) =>
         p.restante + 1e-9 >= venda.valor &&
-        p.hora &&
-        venda.hora &&
         p.data === venda.data,
     )
     .sort(
@@ -881,7 +878,7 @@ function tentarCasamento(venda) {
   return true;
 }
 function horaMin(h) {
-  if (!h) return NaN;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) return 12*60;
   const [a, b] = h.split(":").map(Number);
   return (a < 4 ? a + 24 : a) * 60 + b;
 }
@@ -890,8 +887,6 @@ function tentarCasamentoParaPix(p) {
     .filter(
       (v) =>
         v.estado === "aguardando" &&
-        v.hora &&
-        p.hora &&
         v.data === p.data &&
         v.valor <= p.restante + 1e-9,
     )
@@ -1060,9 +1055,9 @@ function renderLancamentos() {
         .slice()
         .sort((a, b) => b.mes.localeCompare(a.mes))
         .map((h) => {
-          const rk = rsPorKm(h.total, S.kmMes[h.mes] || h.km);
+          const d=detalheMesDados(h.mes);const rk = rsPorKm(d.total,d.km);
           return `<div class="linha"><span>${nomeMes(h.mes)}</span><span class="valor-pos">${fmt(h.total)}</span></div>
-        <div class="pequeno">${(S.kmMes[h.mes] || h.km || 0).toLocaleString("pt-BR")} km · ${h.dias || "—"} dias trabalhados · R$/km ${rk == null ? "—" : "R$ " + fmtKm(rk)}</div>`;
+        <div class="pequeno">${d.importado?"":"Referência importada acima. Mês detalhado · "+fmt(d.total)+" · "}${d.km?d.km.toLocaleString("pt-BR")+" km":"Sem km mensal"} · ${d.dias || "—"} dias trabalhados · R$/km ${rk == null ? "—" : "R$ " + fmtKm(rk)}</div>`;
         })
         .join("")}`
         : '<div class="vazio">Nenhum mês fechado ainda. Importe o histórico em Perfil ou consulte o calendário para ver os meses lançados.</div>'
@@ -1092,7 +1087,7 @@ function classificarPix(id) {
   abrirModal(`<h3>Classificar Pix de ${fmt(p.restante)}</h3>
     <p class="pequeno">${rotuloDia(p.data)} · ${esc(p.hora || "")}${p.nota ? " · " + esc(p.nota) : ""}<br>De onde veio este dinheiro?</p>
     <div class="grade-fontes">
-      ${fontesVisiveis()
+      ${catalogo()
         .map(
           (f) =>
             `<button class="fonte-btn" data-f="${f}">${esc(FONTES[f].nome)}</button>`,
@@ -1118,7 +1113,7 @@ function classificarPix(id) {
 function dividirPix(id) {
   const p = S.pix.find((x) => x.id === id);
   if (!p) return;
-  const linhas = fontesVisiveis()
+  const linhas = catalogo()
     .map(
       (f) => `
     <div class="campo"><label>${esc(FONTES[f].nome)} (R$)</label>
@@ -1203,10 +1198,10 @@ function editarLancamento(id) {
   abrirModal(`<h3>${esc(f.nome)}</h3>
     <div class="campo"><label>Valor (R$)</label><input id="eValor" type="number" inputmode="decimal" min="0" step="0.01" value="${l.valor}"></div>
     <div class="campo"><label>Data</label><input id="eData" type="date" value="${l.data}"></div>
-    ${l.fonte !== "gasto" && l.fonte !== "ajuste" && catalogo().includes(l.fonte) ? `<div class="campo"><label>Fonte</label><select id="eFonte">${(fontesVisiveis().includes(l.fonte) ? fontesVisiveis() : [l.fonte, ...fontesVisiveis()]).map((x) => `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${esc(FONTES[x].nome)}</option>`).join("")}</select></div>` : ""}
+    ${l.fonte !== "gasto" && l.fonte !== "ajuste" && catalogo().includes(l.fonte) ? `<div class="campo"><label>Fonte</label><select id="eFonte">${catalogo().map((x) => `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${esc(FONTES[x].nome)}</option>`).join("")}</select></div>` : ""}
     ${
       l.fonte === "ajuste"
-        ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${fontesAjuste()
+        ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${catalogo()
             .map(
               (x) =>
                 `<option value="${x}" ${x === l.deFonte ? "selected" : ""}>${esc(FONTES[x].nome)}</option>`,
@@ -1617,14 +1612,14 @@ function sufixoBolo(de, ate, bruto) {
 function detalheMesDados(mes) {
   const g = ganhoMesAte(mes, null);
   const fontes = totalMesFonte(mes);
-  const temLanc = !!indice().meses.get(mes)?.receitas;
+  const temLanc = g>0||Object.keys(fontes).length>0;
   const h = (S.historico || []).find((x) => x.mes === mes);
   return {
     total: temLanc ? g : h ? h.total || 0 : 0,
     fontes,
     original: h,
     dias: temLanc ? diasTrabalhadosMes(mes, null) : h ? h.dias || 0 : 0,
-    km: (S.kmMes && S.kmMes[mes]) || h?.km || 0,
+    km: S.kmMes[mes] || (!temLanc && h?.km) || 0,
     horas: horasMesEfetivo(mes),
     importado: !temLanc && h ? h : null,
     temDados:
@@ -1736,6 +1731,7 @@ function renderCalendario() {
 `
         : ""
     }
+    <div class="linha"><span>R$/km do ano<small>Km registrados no ano</small></span><b>${r.km>0?fmt(r.total/r.km):"—"}</b></div>
     ${r.horas ? `<div class="linha"><span>Horas trabalhadas</span><b>${fmtHoras(r.horas)}</b></div><div class="linha"><span>Média de horas por dia trabalhado</span><b>${r.dias ? fmtHoras(r2(r.horas / r.dias)) : "—"}</b></div><div class="linha"><span>Ganho por hora</span><b>${fmt(r.total / r.horas)}/h</b></div>` : ""}
     ${qtdAno ? `<div class="linha"><span>${esc(nomeProdutoTitulo())} vendidos no ano</span><b>${qtdAno} un.</b></div>` : ""}
     ${lvAno != null ? `<div class="linha"><span>Livre do ${esc(nomeProduto())} no ano</span><span class="valor-pos"><b>${fmt(lvAno)}</b></span></div>` : ""}
@@ -2288,7 +2284,7 @@ function folhaValor(fonte) {
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="dinheiro" class="sel">Dinheiro</button><button type="button" data-forma="pix">Pix</button></div></div>`}
     ${
       fonte === "ajuste"
-        ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${fontesAjuste()
+        ? `<div class="campo"><label>Tirar de onde?</label><select id="vDeFonte"><option value="">Não importa a fonte (baixa só o total do dia)</option>${catalogo()
             .map((x) => `<option value="${x}">${esc(FONTES[x].nome)}</option>`)
             .join(
               "",
@@ -2347,6 +2343,13 @@ function folhaValor(fonte) {
     guardarLancamento(novo, false);
   };
 }
+function horaDaOperacao(data){return data===hojeISO()?agoraHora():"12:00"}
+function preencherHora(prefixo){
+ const data=$("#"+prefixo+"Data"),hora=$("#"+prefixo+"Hora");
+ let editada=false;
+ hora.oninput=()=>{editada=!!hora.value};
+ data.onchange=()=>{if(!editada)hora.value=horaDaOperacao(data.value)};
+}
 function folhaBolo() {
   const base = S.settings.precoBolo || 10;
   abrirFolha(`<h3>Vendi um ${esc(nomeProduto())}</h3>
@@ -2358,8 +2361,9 @@ function folhaBolo() {
       </div></div>
     <p class="medio" id="bTotal"></p>
     <div class="campo"><label>Como pagou</label><div class="seg" id="bForma"><button type="button" data-forma="dinheiro" class="sel">Dinheiro (já recebi)</button><button type="button" data-forma="pix">Pix (vai cair)</button></div></div>
-    <div class="campo"><label>Dia</label><input id="bData" type="date" value="${diaDaFolha()}"></div><div class="campo"><label>Hora da operação</label><input id="bHora" type="time" value="${diaDaFolha() === hojeISO() ? agoraHora() : ""}"></div>
+    <div class="campo"><label>Dia</label><input id="bData" type="date" value="${diaDaFolha()}"></div><div class="campo"><label>Hora da operação</label><input id="bHora" type="time" value="${horaDaOperacao(diaDaFolha())}"></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Confirmar venda</button></div>`);
+  preencherHora("b");
   let qtd = 1,
     acr = 0,
     forma = "dinheiro";
@@ -2395,8 +2399,7 @@ function folhaBolo() {
   $("#fVolta").onclick = folhaFontes;
   $("#fConf").onclick = () => {
     const data = $("#bData").value || hojeISO();
-    const hora = $("#bHora").value;
-    if (!hora) return toast("Informe a hora da venda");
+    const hora = $("#bHora").value || horaDaOperacao(data);
     const valor = totalBolo(qtd, base, acr);
     const venda = {
       id: uid(),
@@ -2441,8 +2444,9 @@ function folhaPix() {
     <p class="pequeno">O Pix fica guardado em <b>A confirmar</b> (Lançamentos) para você dizer de onde veio — ou dividir entre fontes. Ele só entra na diária depois de classificado.</p>
     <div class="campo"><label>Valor (R$)</label><input id="pValor" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
     <div class="campo"><label>Quem mandou / nota</label><input id="pNota" type="text" maxlength="200" placeholder="Ex.: nome de quem pagou"></div>
-    <div class="campo"><label>Dia</label><input id="pData" type="date" value="${diaDaFolha()}"></div><div class="campo"><label>Hora da operação</label><input id="pHora" type="time" value="${diaDaFolha() === hojeISO() ? agoraHora() : ""}"></div>
+    <div class="campo"><label>Dia</label><input id="pData" type="date" value="${diaDaFolha()}"></div><div class="campo"><label>Hora da operação</label><input id="pHora" type="time" value="${horaDaOperacao(diaDaFolha())}"></div>
     <div class="modal-botoes"><button class="btn sec" id="fVolta">Voltar</button><button class="btn" id="fConf">Salvar Pix</button></div>`);
+  preencherHora("p");
   $("#fVolta").onclick = folhaFontes;
   $("#fConf").onclick = () => {
     const valor = r2(
@@ -2453,11 +2457,11 @@ function folhaPix() {
       return;
     }
     const data = $("#pData").value || hojeISO();
-    if (!$("#pHora").value) return toast("Informe a hora do Pix");
+
     const p = {
       id: uid(),
       data,
-      hora: $("#pHora").value,
+      hora: $("#pHora").value||horaDaOperacao(data),
       valor,
       restante: valor,
       nota: $("#pNota").value.trim().slice(0, 200),

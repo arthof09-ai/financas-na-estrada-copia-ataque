@@ -466,20 +466,11 @@ async function limparAparelho() {
     irPara("hoje");
   } else await sairDaConta();
 }
-function fontesBanco(tx) {
-  const sugestao = fontePadraoTx(tx);
-  return [
-    ...new Set([...fontesVisiveis(), "uber99", sugestao, "outros", "gasto"]),
-  ];
-}
+function fontesBanco(){return [...catalogo(),"gasto"]}
 function fontePadraoTx(tx) {
   let f = tx.fonte_sugerida;
   if (f === "uber99" && tx.banco === "Digio") return "uber";
-  if (
-    (catalogo().includes(f) && f !== "bolo") ||
-    (f === "bolo" && S.settings.produtoAtivo)
-  )
-    return f;
+  if(catalogo().includes(f)||f==="gasto")return f;
   return tx.tipo === "DEBIT" ? "gasto" : "outros";
 }
 // Só a ausência explícita da função autoriza o protocolo anterior.

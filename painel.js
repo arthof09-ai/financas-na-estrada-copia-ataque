@@ -63,11 +63,6 @@ function fontesVisiveis() {
             ["uber", "f99", "outros"].includes(f)))),
   );
 }
-function fontesAjuste() {
-  return catalogo().filter(
-    (f) => fontesVisiveis().includes(f) || indice().fontes.has(f),
-  );
-}
 function ativarFonte(f, valor) {
   if (f === "bolo") S.settings.produtoAtivo = valor;
   else (S.settings.ativas ??= {})[f] = valor;
@@ -179,7 +174,7 @@ function indice() {
     const d = dias.get(l.data),
       m = mesDe(l.data);
     if (!meses.has(m))
-      meses.set(m, { dias: new Set(), fontes: {}, receitas: false });
+      meses.set(m, { dias: new Set(), fontes: {} });
     const mes = meses.get(m);
     d.lista.push(l);
     if (l.estado !== "confirmado") continue;
@@ -190,13 +185,20 @@ function indice() {
     const ajuste = l.fonte === "ajuste",
       f = ajuste ? l.deFonte : l.fonte,
       valor = ajuste ? -l.valor : l.valor;
-    mes.receitas = true;
-    d.entrou = r2(d.entrou + valor);
-    if (!ajuste && valor > 0) mes.dias.add(l.data);
-    if (f) {
+    d.entrou=r2(d.entrou+valor);
+    if(!ajuste&&valor>0)mes.dias.add(l.data);
+    if(f){
       fontes.add(f);
-      for (const map of [d.fontes, mes.fontes])
-        map[f] = r2((map[f] || 0) + valor);
+      d.fontes[f]=r2((d.fontes[f]||0)+valor);
+    }
+  }
+  // O ajuste inteiro já foi deduzido da diária. Na repartição, uma
+  // fonte esgotada não gera débito em outro dia do mesmo mês.
+  for(const [data,d] of dias){
+    const mes=meses.get(mesDe(data));
+    for(const [f,v] of Object.entries(d.fontes)){
+      if(v<=0)delete d.fontes[f];
+      else mes.fontes[f]=r2((mes.fontes[f]||0)+v);
     }
   }
   return (cacheDados = { estado: S, dias, meses, fontes });
@@ -235,7 +237,7 @@ function filtrarExtrato() {
   );
 }
 function controlesExtrato(n) {
-  return `<h2>Histórico de lançamentos</h2><div class="busca campo"><input type="search" aria-label="Buscar no histórico" placeholder="Buscar nota, valor ou data" id="busca" value="${esc(filtro.busca)}"><select aria-label="Filtrar fonte" id="fFonte"><option value="">Todas as fontes</option>${[...fontesAjuste(), "gasto", "ajuste"].map((f) => `<option value="${f}" ${filtro.fonte === f ? "selected" : ""}>${esc(FONTES[f].nome)}</option>`).join("")}</select>
+  return `<h2>Histórico de lançamentos</h2><div class="busca campo"><input type="search" aria-label="Buscar no histórico" placeholder="Buscar nota, valor ou data" id="busca" value="${esc(filtro.busca)}"><select aria-label="Filtrar fonte" id="fFonte"><option value="">Todas as fontes</option>${[...catalogo(), "gasto", "ajuste"].map((f) => `<option value="${f}" ${filtro.fonte === f ? "selected" : ""}>${esc(FONTES[f].nome)}</option>`).join("")}</select>
  <input type="month" aria-label="Mês" id="fMes" value="${filtro.mes}"></div><div class="flex"><span class="pequeno">${n} dias com lançamentos</span> <button class="link" id="limpa">Limpar filtros</button></div>`;
 }
 function ligarExtrato(n) {
@@ -548,6 +550,7 @@ function semana(dia) {
    )
    .join("")}
  ${ef.ligado ? `<p>* Extra de folga · ${fmt(ef.totalExtra)}. Para a meta semanal contam ${fmt(ef.totalConta)}.</p>` : ""}
+ <div class="linha"><span>R$/km da semana<small>Km anotados nos dias</small></span><b>${km>0?fmt(ef.totalSemana/km):"—"}</b></div>
  <button class="link" data-mes="${mesDe(dia)}">R$/km do mês · ${rk.km ? fmt(rk.total / rk.km) : "informar contador"}</button></details>`;
 }
 function renderHoje() {
@@ -579,7 +582,7 @@ function renderHoje() {
  <b>${fmt(por[f] || 0)}</b>${fontesVisiveis().includes(f) ? `<button class="somar" aria-label="Lançar em ${esc(FONTES[f].nome)}" data-f="${f}">${ic("plus", 18)}</button>` : ""}</div>`,
    )
    .join("")}
- ${r2(entrou - soma) ? `<div class="linha">Ajustes sem fonte <b>${fmt(entrou - soma)}</b></div>` : ""}
+ ${r2(entrou - soma) ? `<div class="linha">Ajustes fora da repartição <b>${fmt(entrou - soma)}</b></div>` : ""}
  ${venda.length ? `<button class="link" data-go="lancamentos">Aguardando Pix · ${fmt(venda.reduce((s, v) => s + v.valor, 0))}</button>` : ""}
  <div class="acoesDia"><button class="link" data-lote>${ic("plus", 18)} Várias fontes</button><button class="link" data-fechar>${ic("flag", 17)} Fechar o dia</button></div></div>
  <div class="grupo semanaCard">${semana(dia)}</div>
