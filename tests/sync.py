@@ -31,8 +31,8 @@ def route(request):
           }
         })};
         """)
-    if str(path)=="sync.js":
-        body=path.read_text()
+    if str(path)=="app.min.js":
+        body="\n".join(Path(k+".js").read_text() for k in ["app","sync","painel","demo","inicio"])
         body=body[:body.index("const DEMO =")]+"const DEMO = false;\n"+body[body.index("const FASE2"):]
         return request.fulfill(body=body,content_type="application/javascript")
     if path.is_file():

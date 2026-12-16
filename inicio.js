@@ -167,7 +167,8 @@ async function atualizar() {
 async function iniciar() {
   $$(".brand").forEach(
     (el) =>
-      (el.innerHTML = `<svg class="logo" viewBox="0 0 44 44" width="42" height="42"><rect width="44" height="44" rx="13" fill="#08775c"/><path fill="#fff" d="M9 34 19 10h3l-5 24zm26 0L25 10h-2l4 24z"/><path d="M22 32v-6m0-4v-4m0-3v-2" stroke="#ffcf73" stroke-width="2"/></svg><span>Finanças<br><em>na Estrada</em></span>`),
+      (el.innerHTML =
+        '<img src="icon-192.png" class="logo" alt="" width="42" height="42"><span>Finanças<br><em>na Estrada</em></span>'),
   );
   if ("serviceWorker" in navigator)
     navigator.serviceWorker
@@ -195,7 +196,7 @@ async function iniciar() {
     try {
       sessao = (await sb.auth.getSession()).data.session;
     } catch {}
-    vincularLegado(sessao?.user.id||null);
+    vincularLegado(sessao?.user.id || null);
     if (!sessao) {
       mostrarLogin();
       return;
@@ -273,11 +274,13 @@ async function iniciar() {
   setInterval(retomar, 300000);
 }
 document.addEventListener("DOMContentLoaded", () =>
-  iniciar().catch((e) => {
-    console.error(e);
-    avisoSimples(
-      "Não foi possível abrir os dados",
-      "A cópia local foi preservada. Reabra o aplicativo para tentar de novo.",
-    );
-  }),
+  iniciar()
+    .finally(() => $("#arranque")?.remove())
+    .catch((e) => {
+      console.error(e);
+      avisoSimples(
+        "Não foi possível abrir os dados",
+        "A cópia local foi preservada. Reabra o aplicativo para tentar de novo.",
+      );
+    }),
 );

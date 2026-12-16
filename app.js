@@ -548,14 +548,15 @@ function paramsMeta(diaRef, ganhoAte, ganhoH) {
 }
 
 function recordesAtuais() {
-  const porDia=[];
-  for(const [data,d] of indice().dias){
-    let soma=0;
-    for(const [fonte,total] of Object.entries(d.fontes)){
-      porDia.push({data,fonte,total});soma=r2(soma+total);
+  const porDia = [];
+  for (const [data, d] of indice().dias) {
+    let soma = 0;
+    for (const [fonte, total] of Object.entries(d.fontes)) {
+      porDia.push({ data, fonte, total });
+      soma = r2(soma + total);
     }
-    const diferenca=r2(d.entrou-soma);
-    if(diferenca)porDia.push({data,fonte:"ajuste",total:diferenca});
+    const diferenca = r2(d.entrou - soma);
+    if (diferenca) porDia.push({ data, fonte: "ajuste", total: diferenca });
   }
   const boloExtra = S.vendasBolo
     .filter((v) => v.estado === "aguardando")
@@ -565,7 +566,10 @@ function recordesAtuais() {
     porDia,
     boloExtra,
     S.kmMes,
-    S.historico.map(h=>detalheMesDados(h.mes)).filter(d=>d.importado).map(d=>d.importado),
+    S.historico
+      .map((h) => detalheMesDados(h.mes))
+      .filter((d) => d.importado)
+      .map((d) => d.importado),
   );
   return juntarRecordes(S.recordesBase, calc);
 }
@@ -850,11 +854,7 @@ function ligarCliquesLancamentos(raiz) {
 function tentarCasamento(venda) {
   /* procura um Pix "A confirmar" do mesmo dia, valor >= venda, hora próxima (±2h) */
   const cand = S.pix
-    .filter(
-      (p) =>
-        p.restante + 1e-9 >= venda.valor &&
-        p.data === venda.data,
-    )
+    .filter((p) => p.restante + 1e-9 >= venda.valor && p.data === venda.data)
     .sort(
       (a, b) =>
         Math.abs(horaMin(a.hora) - horaMin(venda.hora)) -
@@ -878,7 +878,7 @@ function tentarCasamento(venda) {
   return true;
 }
 function horaMin(h) {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) return 12*60;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) return 12 * 60;
   const [a, b] = h.split(":").map(Number);
   return (a < 4 ? a + 24 : a) * 60 + b;
 }
@@ -1055,9 +1055,10 @@ function renderLancamentos() {
         .slice()
         .sort((a, b) => b.mes.localeCompare(a.mes))
         .map((h) => {
-          const d=detalheMesDados(h.mes);const rk = rsPorKm(d.total,d.km);
+          const d = detalheMesDados(h.mes);
+          const rk = rsPorKm(d.total, d.km);
           return `<div class="linha"><span>${nomeMes(h.mes)}</span><span class="valor-pos">${fmt(h.total)}</span></div>
-        <div class="pequeno">${d.importado?"":"Referência importada acima. Mês detalhado · "+fmt(d.total)+" · "}${d.km?d.km.toLocaleString("pt-BR")+" km":"Sem km mensal"} · ${d.dias || "—"} dias trabalhados · R$/km ${rk == null ? "—" : "R$ " + fmtKm(rk)}</div>`;
+        <div class="pequeno">${d.importado ? "" : "Referência importada acima. Mês detalhado · " + fmt(d.total) + " · "}${d.km ? d.km.toLocaleString("pt-BR") + " km" : "Sem km mensal"} · ${d.dias || "—"} dias trabalhados · R$/km ${rk == null ? "—" : "R$ " + fmtKm(rk)}</div>`;
         })
         .join("")}`
         : '<div class="vazio">Nenhum mês fechado ainda. Importe o histórico em Perfil ou consulte o calendário para ver os meses lançados.</div>'
@@ -1198,7 +1199,18 @@ function editarLancamento(id) {
   abrirModal(`<h3>${esc(f.nome)}</h3>
     <div class="campo"><label>Valor (R$)</label><input id="eValor" type="number" inputmode="decimal" min="0" step="0.01" value="${l.valor}"></div>
     <div class="campo"><label>Data</label><input id="eData" type="date" value="${l.data}"></div>
-    ${l.fonte !== "gasto" && l.fonte !== "ajuste" && catalogo().includes(l.fonte) ? `<div class="campo"><label>Fonte</label><select id="eFonte">${catalogo().map((x) => `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${esc(FONTES[x].nome)}</option>`).join("")}</select></div>` : ""}
+    ${
+      l.fonte !== "gasto" &&
+      l.fonte !== "ajuste" &&
+      catalogo().includes(l.fonte)
+        ? `<div class="campo"><label>Fonte</label><select id="eFonte">${catalogo()
+            .map(
+              (x) =>
+                `<option value="${x}" ${x === l.fonte ? "selected" : ""}>${esc(FONTES[x].nome)}</option>`,
+            )
+            .join("")}</select></div>`
+        : ""
+    }
     ${
       l.fonte === "ajuste"
         ? `<div class="campo"><label>Tirar de onde?</label><select id="eDeFonte"><option value="">Não importa a fonte</option>${catalogo()
@@ -1612,7 +1624,7 @@ function sufixoBolo(de, ate, bruto) {
 function detalheMesDados(mes) {
   const g = ganhoMesAte(mes, null);
   const fontes = totalMesFonte(mes);
-  const temLanc = g>0||Object.keys(fontes).length>0;
+  const temLanc = g > 0 || Object.keys(fontes).length > 0;
   const h = (S.historico || []).find((x) => x.mes === mes);
   return {
     total: temLanc ? g : h ? h.total || 0 : 0,
@@ -1731,7 +1743,7 @@ function renderCalendario() {
 `
         : ""
     }
-    <div class="linha"><span>R$/km do ano<small>Km registrados no ano</small></span><b>${r.km>0?fmt(r.total/r.km):"—"}</b></div>
+    <div class="linha"><span>R$/km do ano<small>Km registrados no ano</small></span><b>${r.km > 0 ? fmt(r.total / r.km) : "—"}</b></div>
     ${r.horas ? `<div class="linha"><span>Horas trabalhadas</span><b>${fmtHoras(r.horas)}</b></div><div class="linha"><span>Média de horas por dia trabalhado</span><b>${r.dias ? fmtHoras(r2(r.horas / r.dias)) : "—"}</b></div><div class="linha"><span>Ganho por hora</span><b>${fmt(r.total / r.horas)}/h</b></div>` : ""}
     ${qtdAno ? `<div class="linha"><span>${esc(nomeProdutoTitulo())} vendidos no ano</span><b>${qtdAno} un.</b></div>` : ""}
     ${lvAno != null ? `<div class="linha"><span>Livre do ${esc(nomeProduto())} no ano</span><span class="valor-pos"><b>${fmt(lvAno)}</b></span></div>` : ""}
@@ -2168,7 +2180,7 @@ function renderPerfil() {
   </div>
   <div class="grupo">
     <h2>Sobre</h2>
-    <p class="pequeno">Finanças na Estrada · Versão ${BUILD_APP}. A jornada muda às 04h. As médias monetárias são exibidas em centavos.
+    <p class="pequeno">Finanças na Estrada · Versão ${BUILD_APP} · revisão 2. A jornada muda às 04h. As médias monetárias são exibidas em centavos.
 </p>
   </div>`;
   ligarPerfil();
@@ -2343,12 +2355,19 @@ function folhaValor(fonte) {
     guardarLancamento(novo, false);
   };
 }
-function horaDaOperacao(data){return data===hojeISO()?agoraHora():"12:00"}
-function preencherHora(prefixo){
- const data=$("#"+prefixo+"Data"),hora=$("#"+prefixo+"Hora");
- let editada=false;
- hora.oninput=()=>{editada=!!hora.value};
- data.onchange=()=>{if(!editada)hora.value=horaDaOperacao(data.value)};
+function horaDaOperacao(data) {
+  return data === hojeISO() ? agoraHora() : "12:00";
+}
+function preencherHora(prefixo) {
+  const data = $("#" + prefixo + "Data"),
+    hora = $("#" + prefixo + "Hora");
+  let editada = false;
+  hora.oninput = () => {
+    editada = !!hora.value;
+  };
+  data.onchange = () => {
+    if (!editada) hora.value = horaDaOperacao(data.value);
+  };
 }
 function folhaBolo() {
   const base = S.settings.precoBolo || 10;
@@ -2461,7 +2480,7 @@ function folhaPix() {
     const p = {
       id: uid(),
       data,
-      hora: $("#pHora").value||horaDaOperacao(data),
+      hora: $("#pHora").value || horaDaOperacao(data),
       valor,
       restante: valor,
       nota: $("#pNota").value.trim().slice(0, 200),
@@ -2696,17 +2715,15 @@ async function ativarPush() {
     );
     const j = sub.toJSON();
     passo = "guardar a inscrição na sua conta";
-    const { error } = await sb
-      .from("inscricoes_push")
-      .upsert(
-        {
-          user_id: sessao.user.id,
-          endpoint: j.endpoint,
-          p256dh: j.keys.p256dh,
-          auth: j.keys.auth,
-        },
-        { onConflict: "endpoint" },
-      );
+    const { error } = await sb.from("inscricoes_push").upsert(
+      {
+        user_id: sessao.user.id,
+        endpoint: j.endpoint,
+        p256dh: j.keys.p256dh,
+        auth: j.keys.auth,
+      },
+      { onConflict: "endpoint" },
+    );
     if (error) throw error;
     localStorage.removeItem(CHAVE + ".semPush");
     toast("Notificações ativadas ");
@@ -2832,17 +2849,15 @@ async function garantirPush() {
         15000,
       );
     const j = sub.toJSON();
-    await sb
-      .from("inscricoes_push")
-      .upsert(
-        {
-          user_id: sessao.user.id,
-          endpoint: j.endpoint,
-          p256dh: j.keys.p256dh,
-          auth: j.keys.auth,
-        },
-        { onConflict: "endpoint" },
-      );
+    await sb.from("inscricoes_push").upsert(
+      {
+        user_id: sessao.user.id,
+        endpoint: j.endpoint,
+        p256dh: j.keys.p256dh,
+        auth: j.keys.auth,
+      },
+      { onConflict: "endpoint" },
+    );
   } catch (e) {
     /* silencioso: o cartão no Perfil mostra o estado real */
   }
@@ -2861,10 +2876,10 @@ async function renderDev() {
               .map(([f, v]) => `${f} ${fmt(v)}`)
               .join(" · ")
           : "";
-        return `<div class="linha"><span>${esc(u.email || "")}<br>${u.total_geral==null?"":`Geral · ${fmt(u.total_geral)}<br>`}<span class="pequeno">${u.dias_trabalhados} dia(s) trabalhado(s) no mês · último lançamento: ${u.ultimo_lancamento ? dataCurta(u.ultimo_lancamento) : "—"}${fontes ? "<br>" + esc(fontes) : ""}</span></span><span class="valor-pos">${fmt(u.total_mes)}</span></div>`;
+        return `<div class="linha"><span>${esc(u.email || "")}<br>${u.total_geral == null ? "" : `Geral · ${fmt(u.total_geral)}<br>`}<span class="pequeno">${u.dias_trabalhados} dia(s) trabalhado(s) no mês · último lançamento: ${u.ultimo_lancamento ? dataCurta(u.ultimo_lancamento) : "—"}${fontes ? "<br>" + esc(fontes) : ""}</span></span><span class="valor-pos">${fmt(u.total_mes)}</span></div>`;
       })
       .join("");
-    el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">${legado?"Resumo compatível com a versão 39. O total geral não está disponível neste servidor.":"Dias trabalhados, ganhos do mês e último lançamento."}</p>${linhas || '<div class="vazio">Ainda ninguém entrou.</div>'}</div>`;
+    el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">${legado ? "Resumo compatível com a versão 39. O total geral não está disponível neste servidor." : "Dias trabalhados, ganhos do mês e último lançamento."}</p>${linhas || '<div class="vazio">Ainda ninguém entrou.</div>'}</div>`;
   } catch (e) {
     el.innerHTML = `<div class="grupo"><h2>Desenvolvedor</h2><p class="pequeno">Não consegui carregar o resumo agora (sem rede?). Tente de novo daqui a pouco.</p></div>`;
   }

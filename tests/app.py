@@ -14,6 +14,12 @@ Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/"
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which("chromium"))
+    static = browser.new_page(java_script_enabled=False)
+    static.goto(url)
+    assert static.locator("#arranque").is_visible()
+    assert static.locator('link[rel="stylesheet"]').get_attribute("href") == "app.min.css"
+    assert "@import" not in Path("app.min.css").read_text()
+    static.close()
     page = browser.new_page(viewport={"width": 390, "height": 840})
     errors = []
     page.on("pageerror", lambda e: errors.append(e.stack))

@@ -17,9 +17,18 @@
       name="apple-mobile-web-app-status-bar-style"
       content="black-translucent"
     />
-    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="app.min.css" />
   </head>
   <body>
+    <div id="arranque" role="status" aria-live="polite">
+      <div class="carregando">
+        <img src="icon-192.png" width="48" height="48" alt="" />
+        <strong>Finanças na Estrada</strong>
+        <span>Carregando sua jornada…</span>
+        <div aria-hidden="true"><i></i><i></i><i></i></div>
+        <noscript>Ative o JavaScript para acessar seus dados.</noscript>
+      </div>
+    </div>
     <aside id="side">
       <div class="brand"></div>
       <nav id="menuSecoes"></nav>
@@ -74,11 +83,7 @@
     <nav class="barra-baixo"></nav>
     <div id="toast" role="status"></div>
     <input type="file" id="inputImport" accept="application/json,.json" />
-    <script src="assets/supabase.js"></script>
-    <script src="app.js"></script>
-    <script src="sync.js"></script>
-    <script src="painel.js"></script>
-    <script src="demo.js"></script>
-    <script src="inicio.js"></script>
+    <script defer src="assets/supabase.js"></script>
+    <script defer src="app.min.js"></script>
   </body>
 </html>

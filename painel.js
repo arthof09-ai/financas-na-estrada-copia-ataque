@@ -173,8 +173,7 @@ function indice() {
       dias.set(l.data, { lista: [], fontes: {}, entrou: 0, saiu: 0 });
     const d = dias.get(l.data),
       m = mesDe(l.data);
-    if (!meses.has(m))
-      meses.set(m, { dias: new Set(), fontes: {} });
+    if (!meses.has(m)) meses.set(m, { dias: new Set(), fontes: {} });
     const mes = meses.get(m);
     d.lista.push(l);
     if (l.estado !== "confirmado") continue;
@@ -185,20 +184,20 @@ function indice() {
     const ajuste = l.fonte === "ajuste",
       f = ajuste ? l.deFonte : l.fonte,
       valor = ajuste ? -l.valor : l.valor;
-    d.entrou=r2(d.entrou+valor);
-    if(!ajuste&&valor>0)mes.dias.add(l.data);
-    if(f){
+    d.entrou = r2(d.entrou + valor);
+    if (!ajuste && valor > 0) mes.dias.add(l.data);
+    if (f) {
       fontes.add(f);
-      d.fontes[f]=r2((d.fontes[f]||0)+valor);
+      d.fontes[f] = r2((d.fontes[f] || 0) + valor);
     }
   }
   // O ajuste inteiro já foi deduzido da diária. Na repartição, uma
   // fonte esgotada não gera débito em outro dia do mesmo mês.
-  for(const [data,d] of dias){
-    const mes=meses.get(mesDe(data));
-    for(const [f,v] of Object.entries(d.fontes)){
-      if(v<=0)delete d.fontes[f];
-      else mes.fontes[f]=r2((mes.fontes[f]||0)+v);
+  for (const [data, d] of dias) {
+    const mes = meses.get(mesDe(data));
+    for (const [f, v] of Object.entries(d.fontes)) {
+      if (v <= 0) delete d.fontes[f];
+      else mes.fontes[f] = r2((mes.fontes[f] || 0) + v);
     }
   }
   return (cacheDados = { estado: S, dias, meses, fontes });
@@ -384,9 +383,10 @@ function irPara(secao) {
   window.scrollTo(0, 0);
 }
 function render() {
-  $("#avisoLegado").hidden=!S.revisaoLegado?.length;
-  $("#avisoLegado").textContent=S.revisaoLegado?.length?
-   `${S.revisaoLegado.length} dados antigos precisam de revisão. Os originais estão no backup em Perfil e ficaram fora dos cálculos.`:"";
+  $("#avisoLegado").hidden = !S.revisaoLegado?.length;
+  $("#avisoLegado").textContent = S.revisaoLegado?.length
+    ? `${S.revisaoLegado.length} dados antigos precisam de revisão. Os originais estão no backup em Perfil e ficaram fora dos cálculos.`
+    : "";
   const sec = UI.secao,
     dia = UI.dia,
     hoje = hojeISO(),
@@ -550,7 +550,7 @@ function semana(dia) {
    )
    .join("")}
  ${ef.ligado ? `<p>* Extra de folga · ${fmt(ef.totalExtra)}. Para a meta semanal contam ${fmt(ef.totalConta)}.</p>` : ""}
- <div class="linha"><span>R$/km da semana<small>Km anotados nos dias</small></span><b>${km>0?fmt(ef.totalSemana/km):"—"}</b></div>
+ <div class="linha"><span>R$/km da semana<small>Km anotados nos dias</small></span><b>${km > 0 ? fmt(ef.totalSemana / km) : "—"}</b></div>
  <button class="link" data-mes="${mesDe(dia)}">R$/km do mês · ${rk.km ? fmt(rk.total / rk.km) : "informar contador"}</button></details>`;
 }
 function renderHoje() {
