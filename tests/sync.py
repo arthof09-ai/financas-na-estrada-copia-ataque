@@ -1,0 +1,68 @@
+"""Executa o cliente de produção contra uma simulação local sem tráfego externo."""
+from pathlib import Path
+from urllib.parse import urlsplit
+from shutil import which
+from playwright.sync_api import sync_playwright
+
+def route(request):
+    path = Path(urlsplit(request.request.url).path[1:] or 'index.html')
+    if str(path) == 'assets/supabase.js':
+        return request.fulfill(content_type="application/javascript",body="""
+        let writes=0, leituraOk=true, gravacaoOk=true, corrida=false;
+        const registro={estado:{settings:{metaMes:12000},lancamentos:[{id:"a",data:"2025-08-12",valor:8,fonte:"uber99",estado:"confirmado"}],anos:{"2024":{total:120}}},atualizado_em:"v1"};
+        window.supabase={createClient:()=>({
+          auth:{getSession:async()=>({data:{session:{user:{id:localStorage.teste||"a",email:"a@example.org"}}}}),onAuthStateChange(){}},
+          from(tabela){
+            let campos,rev,id;
+            return {
+              select(){return this},eq(k,v){if(k==="atualizado_em")rev=v;if(k==="user_id")id=v;return this},
+              update(v){campos=v;return this},order(){return this},limit(){return {data:[]}},
+              maybeSingle(){
+               if(id!=="a")return {data:null};
+               if(!campos)return leituraOk?{data:structuredClone(registro)}:{error:"offline"};
+               writes++;
+               if(!gravacaoOk)return {error:"escrita recusada"};
+               if(corrida){corrida=false;registro.atualizado_em="v2";registro.estado.lancamentos.push({id:"b",valor:7,data:"2025-08-12",fonte:"f99",estado:"confirmado"})}
+               if(rev!==registro.atualizado_em)return {data:null};
+               Object.assign(registro,campos);
+               return {data:structuredClone(registro)};
+              }
+            }
+          }
+        })};
+        """)
+    if str(path)=="sync.js":
+        body=path.read_text()
+        body=body[:body.index("const DEMO =")]+"const DEMO = false;\n"+body[body.index("const FASE2"):]
+        return request.fulfill(body=body,content_type="application/javascript")
+    if path.is_file():
+        return request.fulfill(path=path)
+    request.abort()
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=which("chromium"))
+    page=browser.new_page(service_workers="block")
+    page.route('**/*',route)
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(e.stack))
+    page.goto('http://localhost:3000/')
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    ev=page.evaluate
+    assert ev("writes===0&&S.anos['2024'].total===120&&S.lancamentos.length===1")
+    ev("leituraOk=false;S.lancamentos[0].valor=10;guardar();sincronizarEntrada()")
+    assert ev("!writes&&pendente")
+    ev("leituraOk=true;gravacaoOk=false;sincronizarEntrada()")
+    assert ev("writes===1&&pendente&&S.lancamentos[0].valor===10")
+    ev("gravacaoOk=true;corrida=true;sincronizarEntrada()")
+    assert ev("!pendente&&registro.estado.lancamentos.length===2&&registro.estado.lancamentos.find(l=>l.id==='a').valor===10")
+    ev("S.settings.metaMes=8900;guardar();registro.estado.settings.metaMes=9500;sincronizarEntrada()")
+    assert ev("conflito!==null&&pendente&&registro.estado.settings.metaMes===9500")
+    ev("sincronizarEntrada('local')")
+    assert ev("registro.estado.settings.metaMes===8900")
+    ev("localStorage.teste='b'")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("!S.lancamentos.length&&!S.settings.metaMes")
+    assert not errors,errors
+    print("OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta")
+    browser.close()
