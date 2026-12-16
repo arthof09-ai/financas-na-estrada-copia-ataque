@@ -1,12 +1,19 @@
 """Executa o cliente de produção contra uma simulação local sem tráfego externo."""
 from pathlib import Path
+import sys
+from hashlib import sha256
+MIN = "--min" in sys.argv
+ORIGEM="https://arthof09-ai.github.io/financas-na-estrada/"
+
 from urllib.parse import urlsplit
 from shutil import which
 from playwright.sync_api import sync_playwright
 
 def route(request):
-    path = Path(urlsplit(request.request.url).path[1:] or 'index.html')
-    if str(path) == 'assets/supabase.js':
+    if not request.request.url.startswith(ORIGEM):
+        return request.abort()
+    path = Path(urlsplit(request.request.url[len(ORIGEM):]).path or 'index.html')
+    if str(path) == 'assets/supabase.min.js':
         return request.fulfill(content_type="application/javascript",body="""
         let writes=0, leituraOk=true, gravacaoOk=true, corrida=false;
         const registro={estado:{settings:{metaMes:12000},lancamentos:[{id:"a",data:"2025-08-12",valor:8,fonte:"uber99",estado:"confirmado"}],anos:{"2024":{total:120}}},atualizado_em:"v1"};
@@ -31,9 +38,8 @@ def route(request):
           }
         })};
         """)
-    if str(path)=="app.min.js":
+    if not MIN and str(path)=="app.min.js":
         body="\n".join(Path(k+".js").read_text() for k in ["app","sync","painel","demo","inicio"])
-        body=body[:body.index("const DEMO =")]+"const DEMO = false;\n"+body[body.index("const FASE2"):]
         return request.fulfill(body=body,content_type="application/javascript")
     if path.is_file():
         return request.fulfill(path=path)
@@ -45,7 +51,14 @@ with sync_playwright() as p:
     page.route('**/*',route)
     errors=[]
     page.on("pageerror",lambda e:errors.append(e.stack))
-    page.goto('http://localhost:3000/')
+    with page.expect_response(ORIGEM+"app.min.js") as resp:
+        page.goto(ORIGEM)
+    if MIN:
+        body=resp.value.body()
+        assert body==Path("app.min.js").read_bytes()
+        print("OK · sincronização com app.min.js intacto · SHA256",sha256(body).hexdigest())
+    else:
+        print("OK · sincronização com os fontes")
     page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
     ev=page.evaluate
     ev(Path("tests/legado.js").read_text())
@@ -121,6 +134,35 @@ with sync_playwright() as p:
     page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
     assert ev("registro.estado.lancamentos.length===2 && writes===1 && $('#avisoLegado').hidden")
     print("OK · cópia ilegível preservada e migração sem sessão após identificar a conta")
+    ev("""()=>{
+       localStorage.clear();
+       localStorage.setItem(CHAVE,"{corrompida");
+    }""")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("!writes && S.lancamentos.length===1 && quarentenas().length===1 && !$('#recuperacao').hidden")
+    with page.expect_download(timeout=4000) as arquivo:
+        page.click("#recuperacao button")
+    assert arquivo.value.path().read_text()=="{corrompida"
+    ev("localStorage.teste='b'")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("$('#recuperacao').hidden && !quarentenas().length && !writes")
+    ev("""()=>{localStorage.teste='a';localStorage.setItem(LEGADO+'.a',JSON.stringify({estado:[],pendente:true}))}""")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("!writes && quarentenas().length===2 && S.lancamentos[0].valor===8")
+    ev("""()=>{
+      const estado=structuredClone(S);
+      estado.lancamentos.push({id:"offline",data:"2025-08-02",fonte:"uber",estado:"confirmado",valor:"1.234,56"});
+      localStorage.setItem(CHAVE,JSON.stringify({estado,pendente:true,base:"inválida"}));
+    }""")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("writes===1 && quarentenas().length===3 && registro.estado.lancamentos.some(l=>l.id==='offline' && l.valor===1234.56)")
+    assert ev("""numeroLegado('-1.234.567,80')===-1234567.8 && numeroLegado('1.234')===1.234 &&
+         numeroLegado('12.34,56')===null && numeroLegado('1.234.567')===1234567""")
+    print("OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR")
     assert not errors,errors
     print("OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta")
     browser.close()

@@ -28,8 +28,6 @@ if (demo) {
       "dm.woff2",
       "estrada.svg",
       "icons.svg",
-      "supabase.js",
-      "591.supabase.js",
       "LICENSE-dm-sans",
       "LICENSE-lucide-static",
       "LICENSE-supabase-js",
@@ -70,4 +68,10 @@ if (demo) {
 }
 salvar("app.min.css", min(ler("app.css"), "css"));
 salvar("app.min.js", min(app, "js"));
-salvar("sw.js", min(ler("worker.js"), "js"));
+if (!demo)
+  salvar("assets/supabase.min.js", min(ler("assets/supabase.js"), "js"));
+const worker = ler("worker.js");
+salvar(
+  "sw.js",
+  min(demo ? worker.replace(/^ +".*supabase.*",$/gm, "") : worker, "js"),
+);

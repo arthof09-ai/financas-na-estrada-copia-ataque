@@ -37,7 +37,14 @@ const diaValido = (d) =>
 function numeroLegado(v) {
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (typeof v !== "string") return null;
-  const t = v.trim();
+  let t = v.trim();
+  // Com vírgula ou múltiplos grupos, o ponto separa milhares.
+  // Um único ponto sem vírgula continua decimal, como nos JSON antigos.
+  if (
+    /^[+-]?\d{1,3}(?:\.\d{3})+,\d+$/.test(t) ||
+    /^[+-]?\d{1,3}(?:\.\d{3}){2,}$/.test(t)
+  )
+    t = t.replaceAll(".", "");
   if (!/^[+-]?\d+(?:[.,]\d+)?$/.test(t)) return null;
   const n = Number(t.replace(",", "."));
   return Number.isFinite(n) ? n : null;
@@ -412,6 +419,10 @@ let baseSync = estadoVazio(),
 let estadoPersistido = true,
   limpando = false;
 function persistir() {
+  if (bloqueioCopia) {
+    estadoPersistido = false;
+    return;
+  }
   try {
     localStorage.setItem(
       CHAVE,
@@ -533,18 +544,105 @@ function migrarLegado(remoto) {
   if (remoto) restaurarLugar();
 }
 
+// Uma quarentena por ocorrência e por conta. Nunca enviar o conteúdo bruto.
+let bloqueioCopia = false;
+function quarentenas() {
+  const prefixo = CHAVE + ".quarentena.";
+  return Object.keys(localStorage)
+    .filter((k) => k.startsWith(prefixo))
+    .sort()
+    .reverse();
+}
+function recuperarCopia(raw) {
+  const chave = CHAVE + ".quarentena." + Date.now() + "." + uid();
+  try {
+    localStorage.setItem(chave, raw);
+    if (localStorage.getItem(chave) !== raw) throw Error("Falha na cópia");
+    localStorage.removeItem(CHAVE);
+  } catch {
+    // Sem espaço para duplicar, a chave original fica intocada.
+    bloqueioCopia = true;
+  }
+}
+function avisarRecuperacao() {
+  const area = $("#recuperacao");
+  const arquivos = quarentenas();
+  if (bloqueioCopia) arquivos.unshift(CHAVE);
+  area.hidden = !arquivos.length;
+  if (area.hidden) return;
+  area.innerHTML = `<span>Uma cópia local danificada foi preservada. Pode haver alterações que não chegaram à nuvem. ${bloqueioCopia ? "Sem espaço para salvar neste aparelho. Libere espaço e reabra o aplicativo." : DEMO ? "Os exemplos foram restaurados." : ultimaSyncOk ? "A nuvem foi consultada." : "Aguardando a leitura da nuvem."}</span><div></div>`;
+  arquivos.forEach((k, i) => {
+    const b = document.createElement("button");
+    b.className = "btn peq";
+    b.textContent = "Baixar cópia" + (arquivos.length > 1 ? " " + (i + 1) : "");
+    b.onclick = () => {
+      const raw = localStorage.getItem(k);
+      if (raw === null) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([raw], { type: "application/octet-stream" }),
+      );
+      a.download = "copia-para-recuperar-" + hojeISO() + "-" + (i + 1) + ".txt";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
+    area.querySelector("div").append(b);
+  });
+}
 function carregar() {
   const raw = localStorage.getItem(CHAVE);
-  if (!raw) {
-    if (DEMO) criarDemo();
-    return;
+  if (raw !== null) {
+    try {
+      const d = JSON.parse(raw);
+      if (
+        !objeto(d) ||
+        !objeto(d.estado) ||
+        !Array.isArray(d.estado.lancamentos) ||
+        (d.pendente != null && typeof d.pendente !== "boolean")
+      )
+        throw new EstadoIlegivel();
+      const estado = normalizar(d.estado);
+      let base;
+      try {
+        base =
+          d.base != null
+            ? normalizar(d.base)
+            : d.pendente
+              ? estadoVazio()
+              : structuredClone(estado);
+      } catch {
+        // Recuperar também edições legíveis quando só a base está danificada.
+        recuperarCopia(raw);
+        base = estadoVazio();
+      }
+      S = estado;
+      cacheDados = null;
+      pendente = !!d.pendente;
+      conflitos = Array.isArray(d.conflitos)
+        ? d.conflitos.filter(
+            (c) =>
+              Array.isArray(c?.caminho) &&
+              c.caminho.every((x) => typeof x === "string"),
+          )
+        : [];
+      baseSync = base;
+      if (DEMO)
+        bancoPendentes = Array.isArray(d.banco)
+          ? d.banco.filter(
+              (t) => objeto(t) && diaValido(t.data) && Number.isFinite(t.valor),
+            )
+          : [];
+      return;
+    } catch {
+      recuperarCopia(raw);
+    }
   }
-  const d = JSON.parse(raw);
-  S = normalizar(d.estado);
-  pendente = !!d.pendente;
-  conflitos = d.conflitos || [];
-  baseSync = d.base ? normalizar(d.base) : structuredClone(S);
-  if (DEMO) bancoPendentes = d.banco || [];
+  S = estadoVazio();
+  baseSync = estadoVazio();
+  cacheDados = null;
+  conflitos = [];
+  pendente = false;
+  if (DEMO) criarDemo();
 }
 function mostrarAvisoNuvem(
   msg = "Sem conexão. Suas alterações ficam neste aparelho até sincronizar.",
@@ -721,7 +819,7 @@ async function limparAparelho() {
   if (pendente || enviando || Object.keys(filaBanco()).length)
     return toast("Aguarde a sincronização antes de apagar a cópia local.");
   limpando = true;
-  localStorage.removeItem(CHAVE);
+  if (!bloqueioCopia) localStorage.removeItem(CHAVE);
   localStorage.removeItem(CHAVE + ".lugar");
   localStorage.removeItem(CHAVE + ".pluggy");
   if (DEMO) {

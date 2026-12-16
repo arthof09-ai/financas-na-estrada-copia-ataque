@@ -12,7 +12,7 @@
   --fundo: #f4f7f6;
   --cartao: white;
   --texto: #142f2e;
-  --suave: #57706d;
+  --suave: #385351;
   --linha: #e2eae7;
   --vermelho: #b13d31;
   --vermelho-claro: #fff0ec;
@@ -381,12 +381,14 @@ h2 .link {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    #073f39 0%,
-    #073f39e0 24%,
-    transparent 68%
-  );
+  background:
+    linear-gradient(
+      90deg,
+      #073f39 0%,
+      #073f39eb var(--inicio-sombra, 28%),
+      transparent var(--fim-sombra, 70%)
+    ),
+    linear-gradient(0deg, #073f3966, transparent 55%);
   z-index: -1;
 }
 .rotulo {
@@ -661,11 +663,42 @@ summary {
   padding: 3px 7px;
   font-size: 0.8rem;
 }
+
 .vazio {
-  font-size: 0.95rem;
+  padding: 18px;
+  margin-top: 12px;
+  background: var(--fundo);
+  border-radius: var(--raio);
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.simboloVazio {
+  display: grid;
+  place-items: center;
+  color: var(--verde);
+  background: var(--verde-claro);
+  width: 46px;
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: 16px;
+}
+.vazio p {
   color: var(--suave);
-  padding: 20px 8px;
-  text-align: center;
+  font-size: 0.93rem;
+  margin: 4px 0;
+}
+.vazio .link {
+  text-align: left;
+  min-height: var(--toque);
+}
+#recuperacao {
+  flex-wrap: wrap;
+}
+#recuperacao div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .tocavel,
 [data-cal] {
@@ -1057,14 +1090,8 @@ details.ano summary:hover {
   .hero {
     padding: 22px;
     min-height: 216px;
-  }
-  .hero:before {
-    background: linear-gradient(
-      90deg,
-      #073f39 0%,
-      #073f39d4 32%,
-      transparent 80%
-    );
+    --fim-sombra: 80%;
+    --inicio-sombra: 32%;
   }
   #headTitle,
   #headActions {
@@ -1074,7 +1101,21 @@ details.ano summary:hover {
     grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr);
   }
 }
+.teste {
+  display: none;
+}
+.renda b {
+  white-space: nowrap;
+}
 @media (max-width: 990px) {
+  .teste {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--verde);
+    font-weight: 690;
+    min-height: var(--toque);
+  }
+
   #side {
     display: none;
   }
@@ -1164,6 +1205,8 @@ details.ano summary:hover {
     display: contents;
   }
   .hero {
+    --fim-sombra: 78%;
+    background-size: auto 100%;
     order: 1;
     min-height: 192px;
     padding: 20px;
@@ -1194,9 +1237,7 @@ details.ano summary:hover {
     font-size: 1.06rem;
   }
 
-  .hero {
-    background-size: auto 100%;
-  }
+
   .grupo {
     padding: 16px;
     border-radius: 17px;
@@ -1270,6 +1311,13 @@ details.ano summary:hover {
   }
 }
 @media (max-width: 390px) {
+  .vazio {
+    padding: 12px;
+    gap: 10px;
+  }
+  .simboloVazio {
+    width: 38px;
+  }
   #headTitle h1 {
     font-size: 1.25rem;
   }
@@ -1317,36 +1365,13 @@ details.ano summary:hover {
     transition: none !important;
   }
 }
-.teste {
-  display: none;
-}
-.renda b {
-  white-space: nowrap;
-}
-@media (max-width: 990px) {
-  .teste {
-    display: block;
-    font-size: 0.8rem;
-    color: var(--verde);
-    font-weight: 690;
-    min-height: var(--toque);
-  }
-}
-@media (max-width: 740px) {
-  .hero:before {
-    background:
-      linear-gradient(90deg, #073f39 0%, #073f39e6 32%, transparent 76%),
-      linear-gradient(0deg, #073f3959, transparent 50%);
-  }
-}
 @media (max-width: 365px) {
   .hero strong {
     font-size: 2rem;
   }
-  .hero:before {
-    background:
-      linear-gradient(90deg, #073f39 0%, #073f39e8 40%, transparent 87%),
-      linear-gradient(0deg, #073f3999, transparent);
+  .hero {
+    --fim-sombra: 90%;
+    --inicio-sombra: 42%;
   }
   .renda small {
     font-size: 0.75rem;

@@ -360,11 +360,21 @@ function calcRecordes(linhas, boloExtra, kmMeses, mesesFechados) {
     const ano = s.slice(0, 4);
     for (const R of [geral, alvo(ano)]) R.semana = max(R.semana, semana[s], s);
   }
+  // Um mês apenas com ajustes ainda aceita o histórico. As retiradas
+  // permanecem nos cálculos diários e semanais.
   const mesTotal = Object.assign({}, mes);
+  const detalhados = new Set(
+    linhas
+      .filter((l) => l.fonte !== "ajuste" && l.fonte !== "gasto" && l.total > 0)
+      .map((l) => mesDe(l.data)),
+  );
   const kmMesRec = Object.assign({}, kmMeses || {});
   for (const mf of mesesFechados || []) {
-    mesTotal[mf.mes] = mf.total;
-    if (!kmMesRec[mf.mes] && mf.km) kmMesRec[mf.mes] = mf.km;
+    if (!detalhados.has(mf.mes) && mes[mf.mes] <= 0) delete mesTotal[mf.mes];
+    if (mesTotal[mf.mes] === undefined) {
+      mesTotal[mf.mes] = mf.total;
+      if (!kmMesRec[mf.mes] && mf.km) kmMesRec[mf.mes] = mf.km;
+    }
   }
   for (const m in mesTotal) {
     const ano = m.slice(0, 4);
@@ -562,15 +572,8 @@ function recordesAtuais() {
     .filter((v) => v.estado === "aguardando")
     .map((v) => ({ data: v.data, total: v.valor }));
 
-  const calc = calcRecordes(
-    porDia,
-    boloExtra,
-    S.kmMes,
-    S.historico
-      .map((h) => detalheMesDados(h.mes))
-      .filter((d) => d.importado)
-      .map((d) => d.importado),
-  );
+  const fechados = S.historico.filter((h) => detalheMesDados(h.mes).importado);
+  const calc = calcRecordes(porDia, boloExtra, S.kmMes, fechados);
   return juntarRecordes(S.recordesBase, calc);
 }
 /* ================= importação / exportação ================= */
@@ -880,7 +883,7 @@ function tentarCasamento(venda) {
 function horaMin(h) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) return 12 * 60;
   const [a, b] = h.split(":").map(Number);
-  return (a < 4 ? a + 24 : a) * 60 + b;
+  return a * 60 + b;
 }
 function tentarCasamentoParaPix(p) {
   const vendas = S.vendasBolo
@@ -896,7 +899,7 @@ function tentarCasamentoParaPix(p) {
         Math.abs(horaMin(b.hora) - horaMin(p.hora)),
     );
   for (const v of vendas) {
-    if (p.restante < v.valor - 1e-9) continue;
+    if (p.restante < v.valor - 1e-9) break;
     if (Math.abs(horaMin(v.hora) - horaMin(p.hora)) > 120) continue;
     aplicarPartePix(
       p,
@@ -953,7 +956,7 @@ function renderLancamentos() {
   const anosOrd = Object.keys(S.anos).sort().reverse();
   const bancoGrupo =
     (bancoErro
-      ? `<div class="aviso amarelo">Banco indisponível. <button class="btn peq" data-retry>Tentar de novo</button></div>`
+      ? `<div class="aviso">Banco indisponível. <button class="btn peq" data-retry>Tentar de novo</button></div>`
       : "") +
     (bancoPendentes.length
       ? `<div class="grupo">
@@ -1001,7 +1004,13 @@ function renderLancamentos() {
       </div>`,
             )
             .join("")
-        : '<div class="vazio">Nenhum Pix à espera. </div>'
+        : estadoInicial(
+            "banknote",
+            "Pix em dia",
+            "Registre os pagamentos que ainda precisa identificar.",
+            "Anotar Pix",
+            `data-f="pix"`,
+          )
     }
   </div>
   ${
@@ -1035,7 +1044,21 @@ function renderLancamentos() {
         .join("")}`,
             )
             .join("")
-        : '<div class="vazio">Nenhum lançamento encontrado. Confira os filtros ou use o botão +.</div>'
+        : filtro.busca || filtro.fonte || filtro.mes
+          ? estadoInicial(
+              "search",
+              "Sem resultados",
+              "Tente outra data, descrição ou fonte.",
+              "Limpar filtros",
+              `data-acionar="limpa"`,
+            )
+          : estadoInicial(
+              "receipt-text",
+              "Extrato vazio",
+              "Seus ganhos e gastos vão aparecer aqui.",
+              "Novo lançamento",
+              "data-mais",
+            )
     }
   </div>
   <div class="grupo">
@@ -1061,7 +1084,13 @@ function renderLancamentos() {
         <div class="pequeno">${d.importado ? "" : "Referência importada acima. Mês detalhado · " + fmt(d.total) + " · "}${d.km ? d.km.toLocaleString("pt-BR") + " km" : "Sem km mensal"} · ${d.dias || "—"} dias trabalhados · R$/km ${rk == null ? "—" : "R$ " + fmtKm(rk)}</div>`;
         })
         .join("")}`
-        : '<div class="vazio">Nenhum mês fechado ainda. Importe o histórico em Perfil ou consulte o calendário para ver os meses lançados.</div>'
+        : estadoInicial(
+            "calendar-days",
+            "Sem meses importados",
+            "Traga os totais de meses anteriores a partir de um arquivo.",
+            "Importar histórico",
+            `data-acionar="inputImport"`,
+          )
     }
   </div>`;
   ligarExtrato(diasOrd.length);
@@ -1299,7 +1328,13 @@ function renderContas() {
       <span class="valor-pos">${fmt(c.saldo)}</span></div>`,
             )
             .join("")
-        : '<div class="vazio">Nenhuma conta cadastrada.</div>'
+        : estadoInicial(
+            "landmark",
+            "Onde está seu dinheiro?",
+            "Adicione a primeira conta com o saldo de hoje.",
+            "Cadastrar conta",
+            `data-acionar="addConta"`,
+          )
     }
     <div class="pequeno">Toque numa conta para atualizar o saldo.</div>
   </div>
@@ -1319,7 +1354,13 @@ function renderContas() {
         <button class="btn peq sec" data-edit-cartao="${c.id}">Editar</button></span></div>`;
             })
             .join("")
-        : '<div class="vazio">Nenhum cartão cadastrado.</div>'
+        : estadoInicial(
+            "credit-card",
+            "Nenhum cartão",
+            "Acompanhe a fatura e receba avisos antes do vencimento.",
+            "Cadastrar cartão",
+            `data-acionar="addCartao"`,
+          )
     }
   </div>
   <div class="grupo">
@@ -1333,7 +1374,13 @@ function renderContas() {
       <span class="valor-pos">${fmt(i.valor)}</span></div>`,
             )
             .join("")
-        : '<div class="vazio">Nenhum investimento cadastrado.</div>'
+        : estadoInicial(
+            "trending-up",
+            "Sua primeira reserva",
+            "Registre o valor que já tem aplicado.",
+            "Adicionar investimento",
+            `data-acionar="addInv"`,
+          )
     }
   </div>
   <div class="grupo">
@@ -1353,7 +1400,13 @@ function renderContas() {
         <button class="btn peq sec" data-edit-comp="${c.id}">Editar</button></span></div>`;
             })
             .join("")
-        : '<div class="vazio">Nenhuma conta fixa cadastrada (ex.: Casa, Internet, água, luz, parcela do carro, benefício).</div>'
+        : estadoInicial(
+            "calendar-days",
+            "Sem compromissos fixos",
+            "Inclua despesas, recebimentos mensais ou parcelas.",
+            "Adicionar conta fixa",
+            `data-acionar="addComp"`,
+          )
     }
     <div class="pequeno">Os avisos começam até <b>5 dias antes</b> do vencimento, dentro do ciclo atual. Os cartões avisam do mesmo jeito.</div>
   </div>`;
@@ -1787,7 +1840,7 @@ function renderCalendario() {
     ${lvMes != null ? `<div class="linha"><span>Livre do ${esc(nomeProduto())} no mês</span><span class="valor-pos"><b>${fmt(lvMes)}</b></span></div>` : ""}
   </div>
   ${gradeMes(mes)}<div class="pequeno" style="margin:10px 2px 6px">Toque num dia para abrir o detalhe dele:</div>
-  ${diasHtml || '<div class="vazio">Nada neste mês ainda.</div>'}`;
+  ${diasHtml || estadoInicial("calendar-days", "Sem registros diários", "Escolha uma data na grade para abrir a jornada.", "Escolher dia", `data-grade`)}`;
     const bk = $("#calKmSalvar");
     if (bk)
       bk.onclick = () => {
@@ -1911,7 +1964,13 @@ function renderMetas() {
       <div class="linha"><span>Meta da semana</span><b>${fmt(meta.semanal)}</b></div>
       <div class="barra"><i style="width:${Math.min(100, (ganho / S.settings.metaMes) * 100)}%"></i></div>
       <div class="pequeno">${fmt(ganho)} de ${fmt(S.settings.metaMes)} (${Math.min(100, Math.floor((ganho / S.settings.metaMes) * 100))}%) · faltam ${fmt(Math.max(0, r2(S.settings.metaMes - ganho)))} — no seu ritmo, você chega lá </div>`
-        : '<div class="vazio">Toque em "Editar meta" e diga quanto quer ganhar no mês e em quantos dias de trabalho.</div>'
+        : estadoInicial(
+            "target",
+            "Quanto quer ganhar?",
+            "Defina seu objetivo e os dias de trabalho para calcular a meta diária.",
+            "Definir meta",
+            `data-acionar="editMeta"`,
+          )
     }
   </div>
   <div class="grupo">
@@ -1951,7 +2010,7 @@ function renderMetas() {
   </div>
   <div class="grupo">
     <h2>${ic("trophy")} Recordes</h2>
-    ${blocoRecorde("Gerais", rec.geral) || '<div class="vazio">Os recordes nascem dos seus lançamentos e da importação dos seus dados.</div>'}
+    ${blocoRecorde("Gerais", rec.geral) || estadoInicial("trophy", "Seu primeiro recorde", "O aplicativo acompanha seus melhores resultados desde o primeiro ganho.", "Lançar ganho", "data-mais")}
     ${anosRec.map((a) => `<details class="ano"><summary>Recordes de ${a}</summary>${blocoRecorde("", rec.porAno[a])}</details>`).join("")}
     <div class="pequeno" style="margin-top:8px">Os recordes atualizam-se <b>sozinhos</b>, cada categoria por si: um dia pode bater só o recorde do produto e ele sobe sem mexer nos outros. Os recordes antigos guardados nunca se apagam — só são batidos.</div>
     ${S.recordesBase.length ? `<div style="margin-top:8px"><button class="btn peq sec" id="editRecordesBase">Ajustar recordes guardados</button></div>` : ""}
@@ -2544,7 +2603,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 2;
+  REVISAO_APP = 3;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {
@@ -2588,9 +2647,20 @@ async function verificarVersaoApp() {
   }
 }
 
-function iniciarNuvem() {
-  if (DEMO || !window.supabase) return;
+async function iniciarNuvem() {
+  if (DEMO) return;
   try {
+    if (!window.supabase)
+      await comTimeout(
+        new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "assets/supabase.min.js";
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.append(script);
+        }),
+        12000,
+      );
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   } catch (e) {
     sb = null;
@@ -2887,7 +2957,7 @@ async function renderDev() {
         return `<div class="linha"><span>${esc(u.email || "")}<br>${u.total_geral == null ? "" : `Geral · ${fmt(u.total_geral)}<br>`}<span class="pequeno">${u.dias_trabalhados} dia(s) trabalhado(s) no mês · último lançamento: ${u.ultimo_lancamento ? dataCurta(u.ultimo_lancamento) : "—"}${fontes ? "<br>" + esc(fontes) : ""}</span></span><span class="valor-pos">${fmt(u.total_mes)}</span></div>`;
       })
       .join("");
-    el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">${legado ? "Resumo compatível com a versão 39. O total geral não está disponível neste servidor." : "Dias trabalhados, ganhos do mês e último lançamento."}</p>${linhas || '<div class="vazio">Ainda ninguém entrou.</div>'}</div>`;
+    el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">${legado ? "Resumo compatível com a versão 39. O total geral não está disponível neste servidor." : "Dias trabalhados, ganhos do mês e último lançamento."}</p>${linhas || estadoInicial("users", "Sem contas no resumo", "Os usuários aparecem após a primeira sincronização.", "Atualizar resumo", `data-go="dev"`)}</div>`;
   } catch (e) {
     el.innerHTML = `<div class="grupo"><h2>Desenvolvedor</h2><p class="pequeno">Não consegui carregar o resumo agora (sem rede?). Tente de novo daqui a pouco.</p></div>`;
   }

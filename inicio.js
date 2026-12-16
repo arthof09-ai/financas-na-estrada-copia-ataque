@@ -128,6 +128,12 @@ document.addEventListener("click", (e) => {
     UI.cal = { nivel: "mes", ano: a.mes.slice(0, 4), mes: a.mes };
     irPara("calendario");
   }
+  if (a.acionar) document.getElementById(a.acionar)?.click();
+  if ("grade" in a) {
+    const dia = $("#tela-calendario button[data-cal^='dia:']:not(:disabled)");
+    dia?.focus();
+    dia?.scrollIntoView({ block: "center" });
+  }
   if ("mais" in a) folhaFontes();
   if ("nova" in a) formFonte();
   if ("fechar" in a) {
@@ -185,7 +191,7 @@ async function iniciar() {
       },
     };
   } else {
-    iniciarNuvem();
+    await iniciarNuvem();
     if (!sb) {
       mostrarLogin();
       $("#btnLoginGoogle").disabled = true;

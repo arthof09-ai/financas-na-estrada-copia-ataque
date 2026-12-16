@@ -383,6 +383,7 @@ function irPara(secao) {
   window.scrollTo(0, 0);
 }
 function render() {
+  avisarRecuperacao();
   $("#avisoLegado").hidden = !avisoMigracao && !S.revisaoLegado?.length;
   $("#avisoLegado").textContent =
     avisoMigracao ||
@@ -425,7 +426,7 @@ function render() {
     `${DEMO ? '<button class="teste" data-go="perfil">Modo de teste</button>' : ""}<button class="icon" id="avisos" aria-label="Avisos">${ic("bell", 22)}${pend ? "<i></i>" : ""}</button>${acao}`;
   $("#avisos").onclick = () => {
     abrirModal(
-      `<h3>Avisos</h3>${pendencias() || "<p>Nenhum aviso por enquanto.</p>"}`,
+      `<h3>Avisos</h3>${pendencias() || estadoInicial("circle-check", "Tudo em dia", "Os próximos vencimentos e Pix pendentes aparecem aqui.", "Ver contas", `data-go="contas"`)}`,
     );
   };
   $$("section.tela").forEach((el) =>
@@ -434,6 +435,9 @@ function render() {
   secoes[sec][2]();
   acessibilidade($("#tela-" + sec));
   guardarLugar();
+}
+function estadoInicial(icone, titulo, orientacao, acao, atributos) {
+  return `<div class="vazio"><span class="simboloVazio">${ic(icone, 24)}</span><div><strong>${esc(titulo)}</strong><p>${esc(orientacao)}</p><button class="link" ${atributos}>${esc(acao)} ${ic("chevron-right", 16)}</button></div></div>`;
 }
 function pendencias() {
   const avisos = avisosVencimento();
@@ -596,7 +600,13 @@ function renderHoje() {
          .sort((a, b) => horaOrdem(b.hora) - horaOrdem(a.hora))
          .map(linhaLancamento)
          .join("")
-     : '<div class="vazio">Nenhum lançamento neste dia. Use o botão + da sua fonte para começar.</div>'
+     : estadoInicial(
+         "route",
+         "Dia sem lançamentos",
+         "Registre o primeiro ganho ou gasto desta jornada.",
+         "Novo lançamento",
+         "data-mais",
+       )
  }</div>`;
   const painel = $("#tela-hoje");
   for (const grupo of [

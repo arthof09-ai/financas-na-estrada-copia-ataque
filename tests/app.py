@@ -1,4 +1,9 @@
 from pathlib import Path
+from hashlib import sha256
+from functools import partial
+import sys
+diretorio=Path(sys.argv[1]) if len(sys.argv)>1 else Path(".")
+
 """Testes locais do PWA. Executar da raiz com python tests/app.py."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -9,7 +14,7 @@ class Arquivos(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-server = ThreadingHTTPServer(("127.0.0.1", 0), Arquivos)
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Arquivos,directory=str(diretorio)))
 Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/"
 with sync_playwright() as pw:
@@ -24,7 +29,12 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(e.stack))
     page.set_default_timeout(4000)
-    page.goto(url)
+    with page.expect_response(url+"app.min.js") as resposta:
+        page.goto(url)
+    corpo=resposta.value.body()
+    assert corpo==(diretorio/"app.min.js").read_bytes()
+    print("OK · HTTP app.min.js",len(corpo),"bytes · SHA256",sha256(corpo).hexdigest())
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r=>r.name.includes('supabase'))")
     ev = page.evaluate
     click, fill = page.click, page.fill
     page.wait_for_selector(".hero")
@@ -77,6 +87,11 @@ with sync_playwright() as pw:
     fill("#pValor","20.50")
     fill("#pHora","00:10")
     click("#fConf")
+    assert ev("S.pix.at(-1).restante===20.5&&S.vendasBolo.at(-1).estado==='aguardando'")
+    ev("folhaBolo()")
+    click('#bForma [data-forma=pix]')
+    fill("#bHora","00:20")
+    click("#fConf")
     assert ev("S.pix.at(-1).restante")==10.5
     ev("irPara('lancamentos')")
     click("[data-dividir]")
@@ -115,6 +130,8 @@ with sync_playwright() as pw:
     click('[data-demo="2"]')
     page.wait_for_function("perfilDemo===2")
     assert ev("fontesVisiveis()")==["uber"]
+    ev(Path("tests/rodada3.js").read_text())
+    print("OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios")
     ev(Path("tests/regras.js").read_text())
     print("OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano")
     assert ev("!souDono() && !S.settings.testeExtraFolga")
