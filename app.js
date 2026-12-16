@@ -2572,6 +2572,7 @@ let bancoPendentes = [];
 async function carregarBancoPendentes() {
   if (!sb || !sessao) return;
   try {
+    await retomarBanco39();
     const { data, error } = await sb
       .from("transacoes_banco")
       .select("id,banco,data,valor,descricao,tipo,fonte_sugerida")
@@ -2847,9 +2848,7 @@ async function renderDev() {
   const el = $("#tela-dev");
   el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">A carregar…</p></div>`;
   try {
-    const { data, error } = DEMO
-      ? resumoDemo()
-      : await sb.rpc("dono_resumo_v40", { mes_ref: mesDe(hojeISO()) });
+    const { data, error, legado } = await dadosDesenvolvedor();
     if (error) throw error;
     const linhas = (data || [])
       .map((u) => {
@@ -2858,10 +2857,10 @@ async function renderDev() {
               .map(([f, v]) => `${f} ${fmt(v)}`)
               .join(" · ")
           : "";
-        return `<div class="linha"><span>${esc(u.email || "")}<br>Geral · ${fmt(u.total_geral)}<br><span class="pequeno">${u.dias_trabalhados} dia(s) trabalhado(s) no mês · último lançamento: ${u.ultimo_lancamento ? dataCurta(u.ultimo_lancamento) : "—"}${fontes ? "<br>" + esc(fontes) : ""}</span></span><span class="valor-pos">${fmt(u.total_mes)}</span></div>`;
+        return `<div class="linha"><span>${esc(u.email || "")}<br>${u.total_geral==null?"":`Geral · ${fmt(u.total_geral)}<br>`}<span class="pequeno">${u.dias_trabalhados} dia(s) trabalhado(s) no mês · último lançamento: ${u.ultimo_lancamento ? dataCurta(u.ultimo_lancamento) : "—"}${fontes ? "<br>" + esc(fontes) : ""}</span></span><span class="valor-pos">${fmt(u.total_mes)}</span></div>`;
       })
       .join("");
-    el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">Mês atual: quantos dias cada um trabalhou, quanto fez e quando foi o último lançamento.</p>${linhas || '<div class="vazio">Ainda ninguém entrou.</div>'}</div>`;
+    el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">${legado?"Resumo compatível com a versão 39. O total geral não está disponível neste servidor.":"Dias trabalhados, ganhos do mês e último lançamento."}</p>${linhas || '<div class="vazio">Ainda ninguém entrou.</div>'}</div>`;
   } catch (e) {
     el.innerHTML = `<div class="grupo"><h2>Desenvolvedor</h2><p class="pequeno">Não consegui carregar o resumo agora (sem rede?). Tente de novo daqui a pouco.</p></div>`;
   }

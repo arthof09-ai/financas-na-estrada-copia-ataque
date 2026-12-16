@@ -26,94 +26,137 @@ function semSegredos(s) {
 function chavesLocais() {
   return JSON.parse(localStorage.getItem(CHAVE + ".pluggy") || "{}");
 }
+const objeto = v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+const mesValido = m=>typeof m==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+const anoValido = a=>/^\d{4}$/.test(String(a));
+const diaValido = d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&somaDias(d,0)===d;
+function numeroLegado(v){
+ if(typeof v==="number")return Number.isFinite(v)?v:null;
+ if(typeof v!=="string")return null;
+ const t=v.trim();
+ if(!/^[+-]?\d+(?:[.,]\d+)?$/.test(t))return null;
+ const n=Number(t.replace(",","."));
+ return Number.isFinite(n)?n:null;
+}
+class EstadoIlegivel extends Error {}
 function normalizar(obj) {
-  const vazio = estadoVazio();
-  if (!obj || !Array.isArray(obj.lancamentos) || !obj.settings)
-    throw Error("Formato desconhecido");
-  const s = {
-    ...vazio,
-    ...obj,
-    settings: { ...vazio.settings, ...obj.settings },
-  };
-  const numero = (v) =>
-    v == null || (typeof v === "number" && Number.isFinite(v));
-  const mes = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
-  const ano = (a) => /^\d{4}$/.test(a);
-  const data = (d) =>
-    typeof d === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(d) &&
-    somaDias(d, 0) === d;
-  const medidas = [
-    "metaMes",
-    "diasPlanejados",
-    "precoBolo",
-    "custoBolo",
-    "folgasPorSemana",
-  ];
-  if (medidas.some((k) => !numero(s.settings[k])))
-    throw Error("Configurações inválidas");
-  for (const f of Object.keys(s.settings.fontes || {}))
-    if (!fonteValida(f) || typeof s.settings.fontes[f]?.nome !== "string")
-      throw Error("Fonte inválida");
-  if (
-    typeof s.settings.produtoNome !== "string" ||
-    !Array.isArray(s.settings.folgasSemana)
-  )
-    throw Error("Perfil inválido");
-  for (const [k, v] of Object.entries(s.settings.diasPorMes || {}))
-    if (!mes(k) || !numero(v)) throw Error("Plano inválido");
-  for (const [k, v] of Object.entries(s.dias))
-    if (!data(k) || !numero(v.km) || !numero(v.horas))
-      throw Error("Dia inválido");
-  for (const obj of [s.kmMes, s.horasMes])
-    for (const [k, v] of Object.entries(obj))
-      if (!mes(k) || !numero(v)) throw Error("Contador inválido");
-  for (const k of Object.keys(s.anos))
-    if (!ano(k) || !numero(s.anos[k].total) || !numero(s.anos[k].dias))
-      throw Error("Ano inválido");
-  for (const h of s.historico)
-    if (!mes(h.mes) || !numero(h.total) || !numero(h.km) || !numero(h.dias))
-      throw Error("Histórico inválido");
-  for (const a of s.anoExtra)
-    if (!ano(a.ano) || !numero(a.total) || !numero(a.km) || !numero(a.dias))
-      throw Error("Ano extra inválido");
-  for (const b of s.recordesBase)
-    if (!numero(b.valor) || (!ano(b.escopo) && b.escopo !== "geral"))
-      throw Error("Recorde inválido");
-  for (const k of [...Object.keys(chaveLista), "apagados"])
-    if (!Array.isArray(s[k])) throw Error(k);
-  for (const k of listas)
-    for (const v of s[k]) {
-      if (
-        [
-          "valor",
-          "qtd",
-          "vencDia",
-          "fatura",
-          "saldo",
-          "parcelasTotal",
-          "restante",
-        ].some((key) => !numero(v[key]))
-      )
-        throw Error("Valor inválido");
-      if (["lancamentos", "vendasBolo", "pix"].includes(k) && !data(v.data))
-        throw Error("Data inválida");
-      if (v.inicioCiclo && !mes(v.inicioCiclo)) throw Error("Início inválido");
-      if (!v.id || /["<>&]/.test(v.id)) throw Error("Identificador inválido");
-    }
-  for (const l of s.lancamentos) {
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(l.data) ||
-      !Number.isFinite(l.valor) ||
-      !fonteValida(l.fonte) ||
-      (l.deFonte && !fonteValida(l.deFonte))
-    )
-      throw Error("Lançamento inválido");
+ if(!objeto(obj))throw new EstadoIlegivel("A cópia não contém um estado legível.");
+ const vazio=estadoVazio();
+ const s={...vazio,...obj,settings:{...vazio.settings}};
+ // Não estimar dinheiro nem datas. Dados sem representação segura ficam
+ // no próprio JSON, fora do índice, inclusive após exportar e reimportar.
+ const revisao=Array.isArray(obj.revisaoLegado)?[...obj.revisaoLegado]:[];
+ const vistos=new Set(revisao.map(canon));
+ function separar(campo,original){
+  const parte={campo,original};
+  const chave=canon(parte);
+  if(!vistos.has(chave)){revisao.push(parte);vistos.add(chave)}
+ }
+ function mapa(valor,campo){
+  if(objeto(valor))return valor;
+  if(valor!=null)separar(campo,valor);
+  return {};
+ }
+ function lista(k){
+  if(Array.isArray(obj[k]))return obj[k];
+  if(obj[k]!=null)separar(k,obj[k]);
+  return [];
+ }
+ function medir(v,campo,padrao,aceita=()=>true){
+  if(v==null||v==="")return padrao;
+  const n=numeroLegado(v);
+  if(n!==null&&aceita(n))return n;
+  separar(campo,v);return padrao;
+ }
+ const st=mapa(obj.settings,"settings");
+ const cfg=s.settings={...vazio.settings,...st};
+ for(const k of ["metaMes","precoBolo","custoBolo","diasPlanejados","folgasPorSemana"]){
+  const valido=n=>k==="diasPlanejados"?Number.isInteger(n)&&n>=1&&n<=31:
+   k==="folgasPorSemana"?Number.isInteger(n)&&n>=0&&n<=6:k==="precoBolo"?n>0:n>=0;
+  cfg[k]=medir(st[k],"settings."+k,vazio.settings[k],valido);
+ }
+ for(const k of ["produtoNome","bancoBolo"])if(typeof cfg[k]!=="string"){
+  separar("settings."+k,cfg[k]);cfg[k]=vazio.settings[k];
+ }
+ for(const k of ["produtoAtivo","testeExtraFolga"]){
+  if([true,1,"true","1"].includes(cfg[k]))cfg[k]=true;
+  else if([false,0,"false","0"].includes(cfg[k]))cfg[k]=false;
+  else {separar("settings."+k,cfg[k]);cfg[k]=vazio.settings[k]}
+ }
+ if(!["semana","mes"].includes(cfg.modoPlano)){
+  separar("settings.modoPlano",cfg.modoPlano);cfg.modoPlano="mes";
+ }
+ if(!Array.isArray(cfg.folgasSemana)){separar("settings.folgasSemana",cfg.folgasSemana);cfg.folgasSemana=[]}
+ cfg.folgasSemana=[...new Set(cfg.folgasSemana.map(v=>medir(v,"settings.folgasSemana",null,n=>Number.isInteger(n)&&n>=0&&n<=6)).filter(n=>n!==null))];
+ function filtrarMapa(entrada,campo,valida,converter){
+  const saida={};
+  for(const [k,v] of Object.entries(mapa(entrada,campo))){
+   if(!valida(k,v)){separar(campo+"."+k,v);continue}
+   const valor=converter(v,campo+"."+k);
+   if(valor!=null)saida[k]=valor;
   }
-  for (const k of ["dias", "kmMes", "horasMes", "anos", "settings"])
-    if (!s[k] || typeof s[k] !== "object" || Array.isArray(s[k]))
-      throw Error(k);
-  return semSegredos(s);
+  return saida;
+ }
+ cfg.diasPorMes=filtrarMapa(st.diasPorMes,"settings.diasPorMes",mesValido,(v,k)=>medir(v,k,null,n=>Number.isInteger(n)&&n>=0&&n<=31));
+ if(st.fontes!=null)cfg.fontes=filtrarMapa(st.fontes,"settings.fontes",(k,v)=>fonteValida(k)&&typeof v?.nome==="string",v=>v);
+ if(st.ativas!=null)cfg.ativas=filtrarMapa(st.ativas,"settings.ativas",(k,v)=>fonteValida(k)&&typeof v==="boolean",v=>v);
+ for(const k of ["kmMes","horasMes"])s[k]=filtrarMapa(obj[k],k,mesValido,(v,c)=>medir(v,c,null,n=>n>=0));
+ s.dias=filtrarMapa(obj.dias,"dias",(d,v)=>diaValido(d)&&objeto(v),(v,c)=>({...v,km:medir(v.km,c+".km",0),horas:medir(v.horas,c+".horas",0)}));
+ function agregado(v,c){
+  const total=numeroLegado(v.total);
+  if(total===null){separar(c,v);return null}
+  return {...v,total,km:medir(v.km,c+".km",0),dias:medir(v.dias,c+".dias",0)};
+ }
+ s.anos=filtrarMapa(obj.anos,"anos",(k,v)=>anoValido(k)&&objeto(v),agregado);
+ for(const k of ["historico","anoExtra","recordesBase"]){
+  s[k]=[];
+  for(const v of lista(k)){
+   if(!objeto(v)){separar(k,v);continue}
+   if(k==="recordesBase"){
+    const valor=numeroLegado(v.valor),escopo=String(v.escopo??"geral");
+    if(valor===null||!fonteValida(v.tipo)||(!anoValido(escopo)&&escopo!=="geral"))separar(k,v);
+    else s[k].push({...v,valor,escopo});
+   }else if(k==="historico"?!mesValido(v.mes):!anoValido(v.ano))separar(k,v);
+   else {
+    const item=agregado(v,k);
+    if(item){if(k==="anoExtra")item.ano=String(v.ano);s[k].push(item)}
+   }
+  }
+ }
+ const idValido=v=>["number","string"].includes(typeof v)&&v!==""&&!/["<>&]/.test(v);
+ s.apagados=[...new Set(lista("apagados").filter(idValido).map(String))];
+ const apagados=new Set(s.apagados);
+ for(const k of listas){
+  s[k]=[];
+  const ids=new Set();
+  for(const raw of lista(k)){
+   if(!objeto(raw)||!idValido(raw.id)||ids.has(String(raw.id))){separar(k,raw);continue}
+   const v={...raw,id:String(raw.id)};
+   if(apagados.has(v.id))continue;
+   const datado=["pix","vendasBolo","lancamentos"].includes(k);
+   const dinheiro=k==="contas"?"saldo":k==="cartoes"?"fatura":"valor";
+   const valor=numeroLegado(v[dinheiro]);
+   if(valor===null||(datado&&!diaValido(v.data))||
+     (k==="lancamentos"&&(!fonteValida(v.fonte)||v.deFonte&&!fonteValida(v.deFonte)))||
+     (k==="pix"&&numeroLegado(v.restante)===null)||
+     (k==="vendasBolo"&&numeroLegado(v.qtd)===null)){
+     separar(k,raw);continue
+   }
+   v[dinheiro]=valor;
+   if(k==="pix")v.restante=numeroLegado(v.restante);
+   if(k==="vendasBolo")v.qtd=numeroLegado(v.qtd);
+   if(datado&&typeof v.hora!=="string")v.hora="";
+   if(k==="cartoes"||k==="compromissos"){
+    v.vencDia=numeroLegado(v.vencDia);
+    if(!Number.isInteger(v.vencDia)||v.vencDia<1||v.vencDia>31){separar(k,raw);continue}
+    if(v.parcelasTotal!=null)v.parcelasTotal=medir(v.parcelasTotal,k+"."+v.id+".parcelasTotal",null,n=>Number.isInteger(n)&&n>0);
+    if(v.inicioCiclo&&!mesValido(v.inicioCiclo)){separar(k,raw);continue}
+   }
+   ids.add(v.id);s[k].push(v);
+  }
+ }
+ if(revisao.length)s.revisaoLegado=revisao;else delete s.revisaoLegado;
+ return semSegredos(s);
 }
 function registarApagado(id) {
   if (id && !S.apagados.includes(id)) S.apagados.push(id);
@@ -190,6 +233,7 @@ function persistir() {
       CHAVE,
       JSON.stringify({
         estado: S,
+        migrando39,
         base: pendente ? baseSync : null,
         pendente,
         banco: DEMO ? bancoPendentes : undefined,
@@ -213,6 +257,55 @@ function guardar() {
     timerUpload = setTimeout(() => sincronizarEntrada(), 900);
   }
 }
+// O build 39 gravava as duas chaves sem ID. Vincule-as uma única vez,
+// antes de abrir uma nova sessão OAuth. Nunca as reivindique na demonstração.
+const MARCA39 = LEGADO + ".migracao39";
+function vincularLegado(usuario) {
+ if (DEMO || localStorage.getItem(MARCA39) || !(localStorage.getItem(LEGADO)||localStorage.getItem("financas-lugar"))) return;
+ const callback = /(?:[?#&])(access_token|code)=/.test(location.hash+location.search);
+ localStorage.setItem(MARCA39,JSON.stringify({usuario:callback?null:usuario, concluida:false}));
+}
+let migrando39=false;
+function migrarLegado(remoto) {
+ if(DEMO)return;
+ const marca=JSON.parse(localStorage.getItem(MARCA39)||"null");
+ if(!marca||marca.concluida||marca.usuario&&marca.usuario!==sessao.user.id)return;
+ const raw=localStorage.getItem(LEGADO);
+ const original=raw?JSON.parse(raw):null;
+ const antigo=original?normalizar(original):null;
+ // Sessão encerrada ao atualizar: aguardar a primeira leitura autenticada
+ // que reconheça IDs da cópia antiga. Não entregar finanças a outra conta.
+ if(!marca.usuario){
+   if(!remoto||!antigo)return;
+   const ids=new Set([...remoto.apagados,...listas.flatMap(k=>remoto[k].map(x=>x.id))]);
+   if(!listas.some(k=>antigo[k].some(x=>ids.has(x.id))))return;
+   marca.usuario=sessao.user.id;
+   localStorage.setItem(MARCA39,JSON.stringify(marca));
+ }
+ const destino=CHAVE+".lugar";
+ const lugar=localStorage.getItem("financas-lugar");
+ if(lugar&&!localStorage.getItem(destino))localStorage.setItem(destino,lugar);
+ if(antigo) {
+   const st=original.settings||{};
+   if((st.pluggyId||st.pluggySecret)&&!localStorage.getItem(CHAVE+".pluggy"))
+     localStorage.setItem(CHAVE+".pluggy", JSON.stringify({pluggyId:st.pluggyId,pluggySecret:st.pluggySecret}));
+   // A cópia por conta pode já conter alterações do build 40 em teste.
+   if(localStorage.getItem(CHAVE)){
+     S=fundirEstados(antigo,S,estadoVazio(),"nuvem");
+   }else{
+     S=antigo;
+     baseSync=estadoVazio();
+     migrando39=true;
+   }
+   cacheDados=null;
+   pendente=true;
+   persistir();
+   if(!estadoPersistido)return;
+ }
+ localStorage.setItem(MARCA39,JSON.stringify({...marca,concluida:true}));
+ if(remoto)restaurarLugar();
+}
+
 function carregar() {
   const raw = localStorage.getItem(CHAVE);
   if (!raw) {
@@ -222,7 +315,8 @@ function carregar() {
   const d = JSON.parse(raw);
   S = normalizar(d.estado);
   pendente = !!d.pendente;
-  baseSync = structuredClone(d.base || S);
+  migrando39=!!d.migrando39;
+  baseSync = d.base?normalizar(d.base):structuredClone(S);
   if (DEMO) bancoPendentes = d.banco || [];
 }
 function mostrarAvisoNuvem(
@@ -268,6 +362,7 @@ async function sincronizar(preferencia) {
       if (error) throw error;
       if (sessao?.user.id !== usuario) return false;
       const remoto = data ? normalizar(data.estado) : estadoVazio();
+      migrarLegado(remoto);
       // A única origem identificada das antigas chaves é a própria linha sob RLS.
       const st = data?.estado?.settings;
       if (
@@ -284,7 +379,7 @@ async function sincronizar(preferencia) {
         );
       }
       if (!data && !iguais(baseSync, estadoVazio()))
-        throw Error("Estado ausente");
+        throw new EstadoIlegivel("A cópia esperada não foi encontrada na nuvem.");
       if (emEdicao()) return false;
       const seq = revisaoLocal;
       const combinado = pendente
@@ -321,6 +416,7 @@ async function sincronizar(preferencia) {
       cacheDados = null;
       baseSync = structuredClone(S);
       pendente = false;
+      migrando39=false;
       ultimaSyncOk = new Date();
       $("#avisoNuvem").hidden = true;
       persistir();
@@ -331,6 +427,7 @@ async function sincronizar(preferencia) {
     }
     throw Error("Revisão mudou");
   } catch (e) {
+    if(e instanceof EstadoIlegivel){mostrarAvisoNuvem(e.message+" O envio foi suspenso para proteger a cópia.");return false}
     conflito = e instanceof Conflito ? e : null;
     mostrarAvisoNuvem(
       conflito
@@ -354,7 +451,7 @@ async function sairDaConta() {
   }
 }
 async function limparAparelho() {
-  if (pendente || enviando)
+  if (pendente || enviando || Object.keys(filaBanco()).length)
     return toast("Aguarde a sincronização antes de apagar a cópia local.");
   limpando = true;
   localStorage.removeItem(CHAVE);
@@ -385,6 +482,54 @@ function fontePadraoTx(tx) {
     return f;
   return tx.tipo === "DEBIT" ? "gasto" : "outros";
 }
+// Só a ausência explícita da função autoriza o protocolo anterior.
+// Em caso de timeout ou acesso negado não podemos presumir que a RPC não gravou.
+function rpcAusente(erro){return ["PGRST202","42883"].includes(erro?.code)}
+async function dadosDesenvolvedor(){
+ if(DEMO)return resumoDemo();
+ const args={mes_ref:mesDe(hojeISO())};
+ const r=await sb.rpc("dono_resumo_v40",args);
+ if(!rpcAusente(r.error))return r;
+ return {...await sb.rpc("dono_resumo",args),legado:true};
+}
+function filaBanco(){return JSON.parse(localStorage.getItem(CHAVE+".banco39")||"{}")}
+function anotarBanco(id,l){
+ const fila=filaBanco();
+ if(l)fila["tx:"+id]=l;else delete fila["tx:"+id];
+ localStorage.setItem(CHAVE+".banco39",JSON.stringify(fila));
+}
+function concluirBanco(l){
+ if(!S.apagados.includes(l.id)&&!S.lancamentos.some(x=>x.id===l.id||x.bancoTxId===l.bancoTxId)){
+   S.lancamentos.push(l);
+   guardar();
+ }
+ if(estadoPersistido)anotarBanco(l.bancoTxId,null);
+}
+async function confirmarBanco39(tx,fonte,data){
+ const l={id:uid(),data,hora:"",fonte,valor:Math.abs(Number(tx.valor)),nota:String(tx.descricao||"").slice(0,80),estado:"confirmado",bancoTxId:tx.id};
+ if(!diaValido(data)||!(l.valor>0))throw Error("Dados bancários inválidos");
+ // O vínculo sobrevive a um fechamento depois do UPDATE e antes do guardar.
+ if(filaBanco()["tx:"+tx.id])await retomarBanco39();
+ if(filaBanco()["tx:"+tx.id])throw Error("Confirmação em andamento");
+ anotarBanco(tx.id,l);
+ const {data:gravada,error}=await sb.from("transacoes_banco")
+ .update({estado:"confirmada",lancamento_id:l.id}).eq("id",tx.id)
+ .eq("estado","pendente").select("lancamento_id").maybeSingle();
+ if(error)throw error;
+ if(gravada?.lancamento_id!==l.id){anotarBanco(tx.id,null);throw Error("Movimentação já processada")}
+ concluirBanco(l);
+}
+async function retomarBanco39(){
+ if(!sb||DEMO)return;
+ for(const l of Object.values(filaBanco())){
+  const {data,error}=await sb.from("transacoes_banco").select("estado,lancamento_id")
+   .eq("id",l.bancoTxId).maybeSingle();
+  if(error)throw error;
+  if(data?.estado==="confirmada"&&data.lancamento_id===l.id)concluirBanco(l);
+  else if(data&&!bancoEmCurso.has(l.bancoTxId))anotarBanco(l.bancoTxId,null);
+ }
+}
+
 const bancoEmCurso = new Set();
 async function confirmarTxBanco(id, btn, auto = false) {
   const tx = bancoPendentes.find((t) => t.id === id);
@@ -416,7 +561,8 @@ async function confirmarTxBanco(id, btn, auto = false) {
         origem: fonte,
         dia: data,
       });
-      if (error) throw error;
+      if (rpcAusente(error))await confirmarBanco39(tx,fonte,data);
+      else if(error)throw error;
       await sincronizarEntrada();
     }
     bancoPendentes = bancoPendentes.filter((t) => t.id !== id);

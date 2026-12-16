@@ -195,6 +195,7 @@ async function iniciar() {
     try {
       sessao = (await sb.auth.getSession()).data.session;
     } catch {}
+    vincularLegado(sessao?.user.id||null);
     if (!sessao) {
       mostrarLogin();
       return;
@@ -209,6 +210,7 @@ async function iniciar() {
     .filter((id) => id !== "dev" || souDono())
     .map((id) => ({ id }));
   carregar();
+  migrarLegado();
   restaurarLugar();
   $("#fundoFolha").onclick = fecharFolha;
   $("#fundoModal").onclick = fecharModal;

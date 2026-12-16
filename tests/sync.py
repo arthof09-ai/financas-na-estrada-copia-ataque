@@ -48,6 +48,8 @@ with sync_playwright() as p:
     page.goto('http://localhost:3000/')
     page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
     ev=page.evaluate
+    ev(Path("tests/legado.js").read_text())
+    print("OK · normalização de três perfis legados e isolamento de registros inválidos")
     assert ev("writes===0&&S.anos['2024'].total===120&&S.lancamentos.length===1")
     ev("leituraOk=false;S.lancamentos[0].valor=10;guardar();sincronizarEntrada()")
     assert ev("!writes&&pendente")
@@ -63,6 +65,24 @@ with sync_playwright() as p:
     page.reload()
     page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
     assert ev("!S.lancamentos.length&&!S.settings.metaMes")
+    ev("""()=>{
+      localStorage.clear();
+      localStorage.setItem("financasNaEstrada.v1",JSON.stringify({
+        settings:{metaMes:12000},lancamentos:[{id:"offline",data:"2025-08-11",valor:30.15,fonte:"uber99",estado:"confirmado"}]
+      }));
+      localStorage.setItem("financas-lugar",JSON.stringify({secao:"calendario",dia:"2025-08-11",cal:{nivel:"mes",ano:"2025",mes:"2025-08"}}));
+    }""")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("UI.secao==='calendario'&&UI.dia==='2025-08-11'&&UI.cal.mes==='2025-08'")
+    assert ev("registro.estado.lancamentos.length===2&&somaDia('2025-08-11').entrou===30.15")
+    ev("localStorage.teste='b'")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("!S.lancamentos.length&&UI.secao==='hoje'")
+    ev(Path("tests/compat.js").read_text())
+    print("OK · RPC ausente, erro de permissão e retomada de confirmação")
+    print("OK · migração automática de lançamento pendente e lugar, sem compartilhamento")
     assert not errors,errors
     print("OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta")
     browser.close()
