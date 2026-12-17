@@ -334,25 +334,38 @@ function semanasDoMes(mes, importado, aberta) {
       const data = mes + "-" + pad(i);
       const valor = somaDia(data).entrou;
       subtotal = r2(subtotal + valor);
-      if (expandida)
-        linhas += `<button class="linha dia-semana" data-cal="dia:${data}" ${data > hoje ? "disabled" : ""}><span>${rotuloDia(data)}</span><b>${valor || lancDia(data).length ? fmt(valor) : "—"}</b></button>`;
+      if (expandida) {
+        const inf = S.dias[data] || {};
+        const movimento = !!(lancDia(data).length || inf.km || inf.horas);
+        const futuro = data > hoje && !movimento;
+        const rotulo = rotuloDia(data).split(" · ")[0].replace("-feira", "");
+        linhas += `<button class="linha dia-semana${data === hoje ? " dia-atual" : ""}" data-cal="dia:${data}" ${futuro ? "disabled" : ""}>
+          <time datetime="${data}">${pad(i)}</time>
+          <span>${rotulo}<small>${[inf.km ? esc(inf.km.toLocaleString("pt-BR")) + " km" : "", inf.horas ? fmtHoras(+inf.horas) : ""].filter(Boolean).join(" · ")}</small></span>
+          <b>${valor || lancDia(data).length ? fmt(valor) : "—"}</b>${ic("chevron-right", 15)}
+        </button>`;
+      }
     }
     const intervalo =
       primeiro === ultimo ? "Dia " + primeiro : primeiro + " a " + ultimo;
     blocos.push(
-      `<div class="bloco-semana"><button class="linha" aria-expanded="${expandida}" data-cal="semana:${inicio}"><b>${intervalo}</b><span class="valor-pos">${importado ? "Sem detalhe" : fmt(subtotal)}</span>${ic(expandida ? "chevron-down" : "chevron-right", 18)}</button>${linhas}</div>`,
+      `<div class="bloco-semana"><button class="linha abre-semana" aria-expanded="${expandida}" data-cal="semana:${inicio}">
+        <span class="icone-semana" aria-hidden="true">${ic("calendar-days", 18)}</span>
+        <b>${intervalo}</b><span class="valor-pos">${importado ? "Sem detalhe" : fmt(subtotal)}</span>
+        ${ic(expandida ? "chevron-down" : "chevron-right", 18)}
+      </button>${expandida ? `<div class="dias-da-semana">${linhas}</div>` : ""}</div>`,
     );
     primeiro = ultimo + 1;
   }
-  return `<div class="grupo semanas-mes"><h2>${ic("calendar-days")} Semanas do mês</h2><p class="pequeno">De segunda a domingo, só com os dias deste mês.${importado ? " O total importado não tem divisão por semana." : ""}</p>${blocos.join("")}</div>`;
+  return `<div class="grupo semanas-mes" id="mes-semanas"><h2>${ic("layers")} Semanas do mês</h2><small class="instrucao-semana">Toque numa semana para ver os dias.${importado ? " O total importado não tem divisão por semana." : ""}</small>${blocos.join("")}</div>`;
 }
 function gradeMes(mes) {
   const inicio = mes + "-01";
-  return `<div class="grupo"><div class="gradeMes">${["S", "T", "Q", "Q", "S", "S", "D"].map((t) => `<b>${t}</b>`).join("")}${Array.from(
+  return `<div class="grupo" id="mes-grade"><h2>${ic("calendar-days")} Grade do mês<button class="link acao" data-atalho="mes-resumo">Resumo ${ic("chevron-down", 15)}</button></h2><div class="gradeMes">${["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((t) => `<b>${t}</b>`).join("")}${Array.from(
     { length: diasNoMes(mes) },
     (_, i) => {
       const d = mes + "-" + pad(i + 1);
-      return `<button class="${d === hojeISO() ? "agora" : lancDia(d).length ? "mov" : ""}" ${!i ? `style="grid-column:${diffDias(segundaDe(d), d) + 1}"` : ""} data-cal="dia:${d}" ${d > hojeISO() ? "disabled" : ""}>${i + 1}</button>`;
+      return `<button class="${d === hojeISO() ? "agora" : lancDia(d).length ? "mov" : ""}" ${!i ? `style="grid-column:${diffDias(segundaDe(d), d) + 1}"` : ""} aria-label="${rotuloDia(d)}" data-cal="dia:${d}" ${d > hojeISO() ? "disabled" : ""}>${i + 1}</button>`;
     },
   ).join("")}</div></div>`;
 }
@@ -770,7 +783,7 @@ function renderHoje() {
  </div>
  <div class="grupo metas">${metasHoje()}</div>
  <div class="grupo fontes"><h2>${ic("layers", 22)} De onde veio<button class="link acao" data-go="perfil">Gerenciar</button></h2>
- <div class="lista-fontes${fontes.length > 4 ? " duas" : ""}">
+ <div class="lista-fontes${fontes.length + 1 > 4 ? " duas" : ""}">
  ${[...fontes, "gasto"]
    .map((f) => {
      const gasto = f === "gasto";

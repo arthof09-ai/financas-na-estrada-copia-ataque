@@ -7,6 +7,7 @@ import {
   mkdirSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { fontes } from "./fontes.mjs";
 import { Resvg } from "@resvg/resvg-js";
 import { transformSync } from "esbuild";
 const demo = process.argv[2] === "--demo";
@@ -79,9 +80,7 @@ for (const [arquivo, lado] of [
     new Resvg(svg, { fitTo: { mode: "width", value: lado } }).render().asPng(),
   );
 }
-let app = ["app", "sync", "painel", "demo", "inicio"]
-  .map((f) => ler(f + ".js"))
-  .join("\n;\n");
+let app = fontes();
 if (demo) {
   app = app
     .replace(

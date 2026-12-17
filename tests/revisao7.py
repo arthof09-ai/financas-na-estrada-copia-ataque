@@ -1,5 +1,6 @@
 """Jornada isolada no Chromium. Nenhuma requisição sai do navegador."""
 from pathlib import Path
+from subprocess import check_output
 from datetime import datetime
 from urllib.parse import urlparse
 from shutil import which
@@ -13,8 +14,7 @@ def servir(r):
         return r.abort()
     arq = Path(urlparse(r.request.url).path[1:] or 'index.html')
     if not mini and str(arq)=="app.min.js":
-        return r.fulfill(content_type="application/javascript",body="\n;\n".join(
-            Path(k+".js").read_text() for k in ["app","sync","painel","demo","inicio"]))
+        return r.fulfill(content_type="application/javascript",body=check_output(["node","--input-type=module","-e","import {fontes} from './fontes.mjs';process.stdout.write(fontes())"]))
     if arq.is_file():
         return r.fulfill(path=arq)
     r.abort()
@@ -40,14 +40,14 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 7 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===7 && fontesVisiveis().length===5")
+    assert ev("REVISAO_APP===8 && fontesVisiveis().length===5")
     assert "De onde veio" in p.inner_text(".fontes h2")
     def conferir(n):
         assert ev("""n=>{
           const linhas=[...document.querySelectorAll('.lista-fontes .renda')];
           const [a,b]=linhas.map(el=>el.getBoundingClientRect());
           return linhas.length===n+1 && linhas.at(-1).querySelector('[data-f=gasto] use').getAttribute('href').endsWith('#minus')
-             && (n>4 ? a.top===b.top && b.left>=a.right : a.bottom<=b.top)
+             && (n+1>4 ? a.top===b.top && b.left>=a.right : a.bottom<=b.top)
              && linhas.every(el=>[...el.children].every(f=>f.getBoundingClientRect().right<=el.getBoundingClientRect().right+1)) &&
              document.documentElement.scrollWidth===innerWidth
         }""",n),(n,p.viewport_size,p.inner_text('.lista-fontes'))
@@ -69,7 +69,7 @@ with sync_playwright() as pw:
         return r.getClientRects().length===1}""")
     ev("S.lancamentos.pop();cacheDados=null;render()")
     p.set_viewport_size({"width":360,"height":800})
-    print("OK · uma coluna com 4, duas com 5 e 6, nomes longos e Gastos no fim em 6 larguras")
+    print("OK · duas colunas com 4, 5 e 6 fontes mais Gastos, nomes longos e Gastos no fim em 6 larguras")
     for anterior in [False,True]:
         if anterior:
             toque('.navega button[aria-label="Dia anterior"]')
