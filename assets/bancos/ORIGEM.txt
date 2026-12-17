@@ -1,0 +1,51 @@
+Marcas das respectivas instituições, usadas para identificação, sem afiliação ou endosso.
+PNGs de logos-bancos-br 0.8.6 (Open Finance). A licença MIT do catálogo não abrange as marcas.
+
+caixa.png · Caixa · https://consentimento.openbanking.caixa.gov.br/assets/images/logomarca_caixa.svg
+inter.png · Inter · https://marketing.bancointer.com.br/arquivos/images/app-icon.svg
+itau.png · Itaú · https://www.itau.com.br/media/dam/m/4ee2c952e1fa91a2/original/Novo_itau.svg
+digio.png · Digio · https://static.digio.com.br/media/logo_81e95ae2ab.svg
+nubank.png · Nubank · https://nuapp.nubank.com.br/open-banking/logo.svg
+bb.png · Banco do Brasil · https://www.bb.com.br/docs/pub/inst/img/LogoBB.svg
+santander.png · Santander · https://cms.santander.com.br/sites/WPS/imagem/santander_chama/23-10-31_194829_P_santander_chama.svg
+bradesco.png · Bradesco · https://banco.bradesco/open-finance/logo/icones_vetorial-pf.svg
+c6.png · C6 Bank · https://cdn.c6bank.com.br/open-banking/c6bank-logo.svg
+xp.png · XP Investimentos · https://openbanking-redirect.xpi.com.br/assets/xpi.svg
+picpay.png · PicPay · https://picpay.s3.sa-east-1.amazonaws.com/openbanking/picpay-logo-icon-pf.svg
+btg.png · BTG Pactual · https://banking-public-prd.s3.sa-east-1.amazonaws.com/open-finance/logo/btginvestimentos/btginvestimentos.svg
+pagbank.png · PagBank · https://openfinance.api.pagseguro.uol.com.br/img/logo_pagbank.svg
+mercadopago.png · Mercado Pago · https://http2.mlstatic.com/open-banking/assets/logo.svg
+neon.png · Neon · https://opbk-brasil.s3.sa-east-1.amazonaws.com/neon/logo.svg
+sicredi.png · Sicredi · https://www.sicredi.com.br/openbanking/app/assets/images/shared/logo/logo_sicredi_512.svg
+sicoob.png · Sicoob · https://sicoob-openbanking.s3.sa-east-1.amazonaws.com/icone-sicoob.svg
+pan.png · Banco Pan · https://www.bancopan.com.br/content/dam/documentos/outros-produtos/open-banking/logo_pan_openbanking.svg
+safra.png · Safra · https://www.safra.com.br/shared/assets/img/safra-of.svg
+bv.png · BV · https://www.bv.com.br/ng15-open-base-recepcao-jornada/assets/images/logo-bv.svg
+bnb.png · Banco do Nordeste · https://consentimento.openfinance.bnb.gov.br/logo_bnb.svg
+99pay.png · 99Pay · https://s3-us01.didiglobal.com/silver-bullet-img/2024-12-10/m3zOgV/openfinance.svg
+bmg.png · BMG · https://www.bancobmg.com.br/data/files/8C/A2/7F/0A/FBA318104A94D208970BE9C2/bmg_open_finance.svg
+carrefour.png · Banco Carrefour · https://storage.googleapis.com/cms-portalpublico-atc-prd/sites/e36dfc59-favicon-atacadao.svg
+nuinvest.png · Nu Investimentos · https://nuapp.nubank.com.br/open-banking/logo.svg
+genial.png · Genial · https://media-genial-cms.genialinvestimentos.com.br/wp-content/uploads/2021/08/20161050/logo-genial.svg
+
+MIT License
+
+Copyright (c) 2026 Rafael Matos
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

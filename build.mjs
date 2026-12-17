@@ -1,5 +1,11 @@
 // Compilação determinística. A demonstração não recebe identificadores oficiais.
-import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from "node:fs";
+import {
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  copyFileSync,
+  mkdirSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import { transformSync } from "esbuild";
@@ -17,9 +23,15 @@ const min = (src, loader) =>
     target: "es2021",
     legalComments: "none",
   }).code;
+const bancos = readdirSync("assets/bancos")
+  .filter((nome) => nome.endsWith(".png"))
+  .sort()
+  .map((nome) => "assets/bancos/" + nome);
 if (demo) {
-  mkdirSync(join(destino, "assets"), { recursive: true });
+  mkdirSync(join(destino, "assets/bancos"), { recursive: true });
   for (const arq of [
+    ...bancos,
+    "assets/bancos/ORIGEM.txt",
     "index.html",
     "versao-app.json",
     "manifest.webmanifest",
@@ -84,7 +96,10 @@ salvar("app.min.css", min(ler("app.css"), "css"));
 salvar("app.min.js", min(app, "js"));
 if (!demo)
   salvar("assets/supabase.min.js", min(ler("assets/supabase.js"), "js"));
-const worker = ler("worker.js");
+const worker = ler("worker.js").replace(
+  "/* BANCOS */",
+  bancos.map((caminho) => JSON.stringify("./" + caminho) + ",").join("\n"),
+);
 salvar(
   "sw.js",
   min(demo ? worker.replace(/^ +".*supabase.*",$/gm, "") : worker, "js"),

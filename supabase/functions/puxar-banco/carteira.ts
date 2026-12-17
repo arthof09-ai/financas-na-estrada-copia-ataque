@@ -30,8 +30,28 @@ const data = (s: unknown) => {
     : null;
 };
 const brl = (moeda: string) => !moeda || moeda === "BRL";
+// Mesma prioridade dos campos do formulário de Contas, inclusive ao remover
+// manualmente a instituição de um cadastro antigo.
+const bancoRemovido = (item: Linha) => item.banco === "" && item.semBancoManual;
+function bancoInformado(item: Linha) {
+  if (bancoRemovido(item)) return "";
+  for (const campo of [
+    item.banco,
+    item.instituicao,
+    item.bank,
+    item.bankName,
+    item.institution,
+    item.institutionName,
+  ]) {
+    const texto =
+      typeof campo === "string" ? campo : campo?.name || campo?.nome;
+    if (typeof texto === "string" && texto.trim()) return texto.trim();
+  }
+  return "";
+}
 const mesmoBanco = (c: Linha, banco: string) =>
-  (" " + normal(c.banco || c.nome) + " ").includes(" " + banco + " ");
+  !bancoRemovido(c) &&
+  (" " + normal(bancoInformado(c) || c.nome) + " ").includes(" " + banco + " ");
 const termina = (c: Linha, f: string) =>
   [c.number, c.bankData?.transferNumber].some((v) => digitos(v).endsWith(f));
 
@@ -198,6 +218,21 @@ export function aplicarCarteira(
       );
     }
   }
+  // Só associar um cadastro manual pelo produto quando for inequívoco nos
+  // dois lados. Um nome antigo nunca substitui a instituição informada.
+  const produtos = new Map<string, number>();
+  const produto = (i: Linha) => normal(i.name || i.type || "Investimento");
+  for (const i of lote.investimentos) {
+    if (
+      i.id &&
+      brl(i.currencyCode) &&
+      i.status !== "PENDING" &&
+      i.status !== "TOTAL_WITHDRAWAL"
+    ) {
+      const chave = produto(i);
+      produtos.set(chave, (produtos.get(chave) ?? 0) + 1);
+    }
+  }
   for (const i of lote.investimentos) {
     if (!i.id || !brl(i.currencyCode) || i.status === "PENDING") continue;
     const encerrado = i.status === "TOTAL_WITHDRAWAL";
@@ -206,16 +241,29 @@ export function aplicarCarteira(
       continue;
     }
     const nome = lote.banco + " · " + (i.name || i.type || "Investimento");
-    const candidatos = (estado.investimentos ?? []).filter(
-      (x: Linha) => !x.ponteId && normal(x.nome) === normal(nome),
+    const lista = estado.investimentos ?? [];
+    const chave = "pluggy-investimentos-" + i.id;
+    const ligado = lista.some(
+      (x: Linha) => x.ponteId === chave || x.id === chave,
     );
-    if (
-      encerrado &&
-      !estado.investimentos?.some(
-        (x: Linha) => x.ponteId === "pluggy-investimentos-" + i.id,
-      )
-    )
+    if (encerrado && !ligado) continue;
+    const candidatos = ligado
+      ? []
+      : lista.filter((x: Linha) => {
+          if (x.ponteId || String(x.id).startsWith("pluggy-investimentos-"))
+            return false;
+          if (bancoRemovido(x)) return false;
+          const instituicao = bancoInformado(x);
+          if (instituicao && !mesmoBanco(x, banco)) return false;
+          return (
+            normal(x.nome) === normal(nome) ||
+            (instituicao && i.name && normal(x.nome) === produto(i))
+          );
+        });
+    if (candidatos.length && (produtos.get(produto(i)) ?? 0) > 1) {
+      aviso("mais de um investimento com o mesmo nome");
       continue;
+    }
     atualizar(
       "investimentos",
       i,

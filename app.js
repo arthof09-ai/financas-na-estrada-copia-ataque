@@ -641,13 +641,15 @@ function importarJSON(obj) {
   for (const b of obj.bankAccounts || [])
     N.contas.push({
       id: uid(),
-      nome: (b.bank || "") + (b.label ? " · " + b.label : ""),
+      banco: bancoInformado(b),
+      nome: bancoInformado(b) + (b.label ? " · " + b.label : ""),
       saldo: b.balance ?? 0,
       atualizadoEm: b.updatedAt || "",
     });
   for (const c of obj.creditCards || [])
     N.cartoes.push({
       id: uid(),
+      banco: bancoInformado(c),
       nome: c.name || "Cartão",
       final: c.last4 || "",
       vencDia: +c.dueDay || 1,
@@ -672,6 +674,7 @@ function importarJSON(obj) {
   for (const i of obj.investments || [])
     N.investimentos.push({
       id: uid(),
+      banco: bancoInformado(i),
       nome: i.name || "Investimento",
       valor: i.amount ?? 0,
       atualizadoEm: i.updatedAt || "",
@@ -1377,6 +1380,123 @@ function textoVencimento(v) {
     return `Vence em ${v.dias} dias (${dataCurta(v.due)})${parc}`;
   return `Vence ${dataCurta(v.due)} (faltam ${v.dias} dias)${parc}`;
 }
+const marcasBancarias = [
+  ["caixa", "Caixa"],
+  ["inter", "Inter"],
+  ["itau", "Itaú"],
+  ["digio", "Digio", "Uber Conta"],
+  ["nubank", "Nubank", "Nu Pagamentos", "Nu Financeira"],
+  ["bb", "Banco do Brasil", "BB"],
+  ["santander", "Santander"],
+  ["bradesco", "Bradesco"],
+  ["c6", "C6 Bank", "C6"],
+  ["xp", "XP Investimentos", "XP"],
+  ["picpay", "PicPay"],
+  ["btg", "BTG Pactual", "BTG"],
+  ["pagbank", "PagBank", "PagSeguro"],
+  ["mercadopago", "Mercado Pago"],
+  ["neon", "Neon"],
+  ["sicredi", "Sicredi"],
+  ["sicoob", "Sicoob"],
+  ["pan", "Banco Pan", "Pan"],
+  ["safra", "Safra"],
+  ["bv", "Banco BV", "BV"],
+  ["bnb", "Banco do Nordeste", "BNB"],
+  ["99pay", "99Pay"],
+  ["bmg", "BMG"],
+  ["carrefour", "Banco Carrefour", "Carrefour"],
+  ["nuinvest", "Nu Investimentos", "NuInvest"],
+  ["genial", "Genial"],
+];
+function bancoInformado(item) {
+  if (item.banco === "" && item.semBancoManual) return "";
+  for (const campo of [
+    item.banco,
+    item.instituicao,
+    item.bank,
+    item.bankName,
+    item.institution,
+    item.institutionName,
+  ]) {
+    const texto =
+      typeof campo === "string" ? campo : campo?.name || campo?.nome;
+    if (typeof texto === "string" && texto.trim()) return texto.trim();
+  }
+  return "";
+}
+function textoBanco(valor) {
+  return String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+const nomesBancarios = marcasBancarias.map(([arquivo, ...nomes]) => ({
+  arquivo,
+  nome: nomes[0],
+  aliases: nomes.map(textoBanco),
+}));
+function identidadeBanco(item) {
+  // A instituição declarada tem prioridade. Uma pista no título nunca altera o vínculo.
+  const informado = bancoInformado(item);
+  const texto = textoBanco(informado || (!item.semBancoManual && item.nome));
+  const achadas = nomesBancarios.filter(({ aliases }) =>
+    aliases.some((nome) => (" " + texto + " ").includes(" " + nome + " ")),
+  );
+  const marca =
+    achadas.length === 1 &&
+    (informado || !/\bcaixa (de|para|do|da)\b/.test(texto))
+      ? achadas[0]
+      : null;
+  const nome = informado || marca?.nome || "";
+  const iniciais = nome
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
+  return {
+    nome,
+    icone: marca
+      ? `<img class="marca banco" src="assets/bancos/${marca.arquivo}.png" alt="">`
+      : `<span class="marca banco" aria-hidden="true">${iniciais ? esc(iniciais) : ic("landmark")}</span>`,
+  };
+}
+function campoBanco(c) {
+  const banco = bancoInformado(c);
+  return `<div class="campo"><label for="fBanco">Instituição${c.ponteId && banco ? " · banco conectado" : ""}</label>
+    <input id="fBanco" type="text" maxlength="80" list="bancos" value="${esc(banco)}" placeholder="Digite ou escolha o banco" ${c.ponteId && banco ? "readonly" : ""}>
+    <datalist id="bancos">${marcasBancarias.map(([, nome]) => `<option value="${esc(nome)}"></option>`).join("")}</datalist></div>`;
+}
+function edicaoBanco(c) {
+  const banco = $("#fBanco").value.trim();
+  return (c.ponteId && bancoInformado(c)) || banco === bancoInformado(c)
+    ? {}
+    : { banco, semBancoManual: !banco };
+}
+// Editar identificação não confirma que o saldo antigo ainda é o de hoje.
+// Salvar o formulário manual sem mudanças continua a reconfirmar o valor.
+function dataDoValor(c, nome, antes, depois) {
+  if (
+    antes === depois &&
+    (c.ponteId ||
+      nome !== c.nome ||
+      $("#fBanco").value.trim() !== bancoInformado(c))
+  )
+    return {};
+  return { atualizadoEm: hojeISO() };
+}
+function linhaPatrimonio(c, tipo) {
+  const inv = tipo === "inv",
+    valor = inv ? c.valor : c.saldo;
+  const { nome, icone } = identidadeBanco(c);
+  return `<button type="button" class="linha tocavel patrimonio" data-${tipo}="${esc(c.id)}">
+    ${icone}<span>${esc(c.nome)}
+    ${nome === c.nome ? "" : `<small class="instituicao">${esc(nome) || "Informar instituição"}</small>`}
+    ${c.atualizadoEm ? `<small>Atualizado em ${esc(dataCurta(c.atualizadoEm))}</small>` : ""}</span>
+    <b class="${valor < 0 ? "valor-neg" : "valor-pos"}">${fmt(valor)}</b></button>`;
+}
 function renderContas() {
   const hoje = hojeISO();
   const tFixas = totaisFixas(S.compromissos, hoje);
@@ -1393,13 +1513,7 @@ function renderContas() {
     <h2>${ic("landmark")} Contas e saldos <span class="acao"><button class="btn peq" id="addConta">+ Conta</button></span></h2>
     ${
       S.contas.length
-        ? S.contas
-            .map(
-              (c) => `<div class="linha tocavel" data-conta="${c.id}">
-      <span>${esc(c.nome)}${c.atualizadoEm ? `<br><span class="pequeno">atualizado em ${dataCurta(c.atualizadoEm)}</span>` : ""}</span>
-      <span class="valor-pos">${fmt(c.saldo)}</span></div>`,
-            )
-            .join("")
+        ? S.contas.map((c) => linhaPatrimonio(c, "conta")).join("")
         : estadoInicial(
             "landmark",
             "Onde está seu dinheiro?",
@@ -1418,9 +1532,12 @@ function renderContas() {
             .map((c) => {
               const v = vencimentoCartao(c, hoje);
 
+              const { nome, icone } = identidadeBanco(c);
               return `
-      <div class="linha"><span><b>${esc(c.nome)}</b>${c.final ? " final " + esc(c.final) : ""}<br>
-      <span class="pequeno">${textoVencimento(v)} · fatura ${fmt(c.fatura)}</span>
+      <div class="linha cartao-banco">${icone}<span><b>${esc(c.nome)}</b>${c.final ? " final " + esc(c.final) : ""}
+      ${nome === c.nome ? "" : `<small class="instituicao">${esc(nome) || "Instituição não informada"}</small>`}</span>
+      <span class="fatura"><small>Fatura</small><b>${fmt(c.fatura)}</b></span>
+      <span class="situacao"><span class="pequeno">${textoVencimento(v)}</span>
       ${
         c.ponteId
           ? `<small>Atualizado em ${dataCurta(c.atualizadoEm)}${[
@@ -1434,7 +1551,7 @@ function renderContas() {
               .join("")}</small>`
           : ""
       }</span>
-      <span style="display:flex;gap:6px">
+      <span class="acoes-cartao">
         ${v.pago || v.semCobranca ? "" : `<button class="btn peq" data-paga-cartao="${c.id}">Marcar como paga</button>`}
         <button class="btn peq sec" data-edit-cartao="${c.id}">Editar</button></span></div>`;
             })
@@ -1452,13 +1569,7 @@ function renderContas() {
     <h2>${ic("trending-up")} Investimentos <span class="acao"><button class="btn peq" id="addInv">+ Investimento</button></span></h2>
     ${
       S.investimentos.length
-        ? S.investimentos
-            .map(
-              (i) => `<div class="linha tocavel" data-inv="${i.id}">
-      <span>${esc(i.nome)}${i.atualizadoEm ? `<br><span class="pequeno">atualizado em ${dataCurta(i.atualizadoEm)}</span>` : ""}</span>
-      <span class="valor-pos">${fmt(i.valor)}</span></div>`,
-            )
-            .join("")
+        ? S.investimentos.map((c) => linhaPatrimonio(c, "inv")).join("")
         : estadoInicial(
             "trending-up",
             "Sua primeira reserva",
@@ -1543,6 +1654,7 @@ function formConta(id) {
   const c = id ? S.contas.find((x) => x.id === id) : { nome: "", saldo: 0 };
   abrirModal(`<h3>${id ? "Editar conta" : "Nova conta"}</h3>
     <div class="campo"><label>Nome (ex.: Caixa · Poupança final 3605-0)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    ${campoBanco(c)}
     <div class="campo"><label>Saldo (R$)</label><input id="fSaldo" type="number" inputmode="decimal" step="0.01" value="${c.saldo ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
   $("#fCanc").onclick = fecharModal;
@@ -1555,11 +1667,17 @@ function formConta(id) {
     const saldo =
       parseFloat(($("#fSaldo").value || "0").replace(",", ".")) || 0;
     if (id) {
-      Object.assign(c, { nome, saldo: r2(saldo), atualizadoEm: hojeISO() });
+      Object.assign(c, {
+        ...edicaoBanco(c),
+        nome,
+        saldo: r2(saldo),
+        ...dataDoValor(c, nome, c.saldo, r2(saldo)),
+      });
     } else
       S.contas.push({
         id: uid(),
         nome,
+        ...edicaoBanco(c),
         saldo: r2(saldo),
         atualizadoEm: hojeISO(),
       });
@@ -1587,6 +1705,7 @@ function formCartao(id) {
     : { nome: "", final: "", vencDia: 10, fatura: 0 };
   abrirModal(`<h3>${id ? "Editar cartão" : "Novo cartão"}</h3>
     <div class="campo"><label>Nome (ex.: Caixa Visa Gold)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    ${campoBanco(c)}
     <div class="campo"><label>Final do cartão (4 números)</label><input id="fFinal" type="text" inputmode="numeric" maxlength="4" value="${esc(c.final)}"></div>
     <div class="campo"><label>Dia do vencimento da fatura</label><input id="fVenc" type="number" min="1" max="31" value="${c.vencDia}"></div>
     <div class="campo"><label>Valor da fatura atual (R$)</label><input id="fFat" type="number" inputmode="decimal" step="0.01" value="${c.fatura ?? ""}"></div>
@@ -1600,6 +1719,7 @@ function formCartao(id) {
     }
     const dados = {
       nome,
+      ...edicaoBanco(c),
       final: $("#fFinal").value.trim(),
       vencDia: Math.min(31, Math.max(1, parseInt($("#fVenc").value) || 1)),
       fatura: r2(parseFloat(($("#fFat").value || "0").replace(",", ".")) || 0),
@@ -1631,6 +1751,7 @@ function formInv(id) {
     : { nome: "", valor: 0 };
   abrirModal(`<h3>${id ? "Editar investimento" : "Novo investimento"}</h3>
     <div class="campo"><label>Nome (ex.: CDB Inter)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome)}"></div>
+    ${campoBanco(c)}
     <div class="campo"><label>Valor (R$)</label><input id="fValor" type="number" inputmode="decimal" step="0.01" value="${c.valor ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
   $("#fCanc").onclick = fecharModal;
@@ -1643,9 +1764,21 @@ function formInv(id) {
     const valor = r2(
       parseFloat(($("#fValor").value || "0").replace(",", ".")) || 0,
     );
-    if (id) Object.assign(c, { nome, valor, atualizadoEm: hojeISO() });
+    if (id)
+      Object.assign(c, {
+        ...edicaoBanco(c),
+        nome,
+        valor: valor,
+        ...dataDoValor(c, nome, c.valor, valor),
+      });
     else
-      S.investimentos.push({ id: uid(), nome, valor, atualizadoEm: hojeISO() });
+      S.investimentos.push({
+        id: uid(),
+        ...edicaoBanco(c),
+        nome,
+        valor,
+        atualizadoEm: hojeISO(),
+      });
     guardar();
     fecharModal();
     render();
@@ -2513,7 +2646,7 @@ function folhaValor(fonte) {
     <div class="valores-rapidos" id="chipsValor">
       ${[1, 5, 10, 50, 100, 200].map((v) => `<button type="button" data-v="${v}">R$ ${v}</button>`).join("")}
     </div>
-    <div class="campo"><label>Valor a adicionar (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
+    <div class="campo"><label>${fonte === "gasto" ? "Valor do gasto" : "Valor a adicionar"} (R$)</label><input id="vCustom" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></div>
     ${ehGasto ? "" : `<div class="campo"><label>Como recebeu</label><div class="seg" id="vForma"><button type="button" data-forma="pix" class="sel">Pix</button><button type="button" data-forma="dinheiro">Dinheiro</button></div></div>`}
     ${
       fonte === "ajuste"
@@ -2763,7 +2896,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 6;
+  REVISAO_APP = 7;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

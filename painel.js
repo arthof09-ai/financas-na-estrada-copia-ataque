@@ -87,6 +87,7 @@ function formFonte(f) {
           .filter((x) => x !== f)
           .map((x) => FONTES[x].nome),
         ...Object.values(padroes),
+        "Gastos",
       ].some(igual)
     )
       return toast("Use um nome diferente das fontes existentes.");
@@ -721,6 +722,7 @@ function semana(dia) {
       return { nome, d, info, g: somaDia(d).entrou };
     },
   );
+  const trabalhados = dias.filter(({ d }) => diaTrabalhado(d)).length;
   const maior = Math.max(1, ...dias.map((x) => x.g));
   const rk = detalheMesDados(mesDe(dia));
   const metaSemana = r2((S.settings.metaMes * 7) / diasNoMes(mesDe(dia)));
@@ -733,6 +735,7 @@ function semana(dia) {
  <div class="scroll"><table class="semana"><thead><tr><th>Dia</th><th>Ganhos</th><th>Km</th><th>Horas</th></tr></thead><tbody>
  ${dias.map(({ d, nome, g, info }) => `<tr><td>${nome} ${dataCurta(d).slice(0, 5)}${ef.extraDatas.has(d) ? "*" : ""}</td><td>${fmt(g)}</td><td>${info.km || "—"}</td><td>${info.horas ? fmtHoras(info.horas) : "—"}</td></tr>`).join("")}</tbody>
  <tfoot><tr><td>Total</td><td>${fmt(ef.totalSemana)}</td><td>${r2(km) || "—"}</td><td>${fmtHoras(horas)}</td></tr></tfoot></table></div>
+ <div class="linha media-dia"><span>Média por dia<small>${trabalhados === 1 ? "1 dia trabalhado" : trabalhados + " dias trabalhados"}</small></span><b>${trabalhados ? fmt(ef.totalSemana / trabalhados) : "—"}</b></div>
  ${catalogo()
    .filter((f) => fontes[f])
    .map(
@@ -749,8 +752,9 @@ function renderHoje() {
     { entrou, saiu, sobrou } = somaDia(dia),
     por = totalDiaFonte(dia),
     lista = lancDia(dia);
+  const ativas = fontesVisiveis();
   const fontes = catalogo().filter(
-    (f) => por[f] !== undefined || fontesVisiveis().includes(f),
+    (f) => f !== "gasto" && (por[f] !== undefined || ativas.includes(f)),
   );
   const soma = Object.values(por).reduce((a, b) => a + b, 0);
   const avisos = pendencias();
@@ -766,14 +770,26 @@ function renderHoje() {
  </div>
  <div class="grupo metas">${metasHoje()}</div>
  <div class="grupo fontes"><h2>${ic("layers", 22)} De onde veio<button class="link acao" data-go="perfil">Gerenciar</button></h2>
- ${fontes
-   .map(
-     (
-       f,
-     ) => `<div class="linha renda">${marcaFonte(f)}<span>${esc(FONTES[f].nome)}${f === "bolo" && por[f] ? `<small>${sufixoBolo(dia, dia, por[f]).replace(" · ", "")}</small>` : ""}</span>
- <b>${fmt(por[f] || 0)}</b>${fontesVisiveis().includes(f) ? `<button class="somar" aria-label="Lançar em ${esc(FONTES[f].nome)}" data-f="${f}">${ic("plus", 18)}</button>` : ""}</div>`,
-   )
+ <div class="lista-fontes${fontes.length > 4 ? " duas" : ""}">
+ ${[...fontes, "gasto"]
+   .map((f) => {
+     const gasto = f === "gasto";
+     const valor = gasto ? saiu : por[f] || 0;
+     const nome = gasto
+       ? "Gastos"
+       : esc(FONTES[f].nome) +
+         (/^gastos$/i.test(FONTES[f].nome) ? " · renda" : "");
+     const detalhe =
+       f === "bolo" && por[f]
+         ? sufixoBolo(dia, dia, por[f]).replace(" · ", "")
+         : "";
+     return `<div class="linha renda${gasto ? " despesas" : ""}${Math.abs(valor) >= 10000 ? " valor-longo" : ""}">${marcaFonte(f)}<span class="titulo-fonte">${nome}</span>
+   <b>${fmt(valor)}</b>
+   ${gasto || ativas.includes(f) ? `<button class="somar" aria-label="${gasto ? "Lançar gasto" : "Lançar em " + nome}" data-f="${f}">${ic(gasto ? "minus" : "plus", 18)}</button>` : ""}
+   ${detalhe ? `<small>${detalhe}</small>` : ""}</div>`;
+   })
    .join("")}
+ </div>
  ${r2(entrou - soma) ? `<div class="linha">Ajustes fora da repartição <b>${fmt(entrou - soma)}</b></div>` : ""}
  ${venda.length ? `<button class="link" data-go="lancamentos">Aguardando Pix · ${fmt(venda.reduce((s, v) => s + v.valor, 0))}</button>` : ""}
  <div class="acoesDia"><button class="link" data-lote>${ic("plus", 18)} Várias fontes</button><button class="link" data-fechar>${ic("flag", 17)} Fechar o dia</button></div></div>

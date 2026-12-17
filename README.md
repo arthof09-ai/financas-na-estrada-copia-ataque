@@ -1,6 +1,8 @@
-# Finanças na Estrada · Build 40 · Revisão 6 para avaliação
+# Finanças na Estrada · Build 40 · Revisão 7 para avaliação
 
 O repositório de trabalho é `financas-na-estrada-novo`. A versão em uso pelos motoristas continua no endereço oficial. Esta proposta parte do commit `75d602b`, build 39. Veja a [rodada 3 e o relatório de auditoria](RODADA-3.md), as [correções da revisão 2](CORRECOES-B40.md) e o [diagnóstico original](DIAGNOSTICO.md).
+
+A [revisão 7 e sua auditoria](RELATORIO-REVISAO-7.md) partem da revisão 6, commit `1838053`. Veja a [saída da suíte](TESTES-REVISAO-7.txt) e a [demonstração de teste](https://financas-na-estrada-teste.grupoiacompartilhado.chatgpt.site). No perfil Completo novo, abra Hoje para comparar as duas colunas, lançar uma despesa pelo botão de menos em Gastos e conferir a média em Detalhes da semana. Em Contas, toque num investimento para consultar a instituição. Se já havia um perfil salvo, use Gerenciar e ative cinco fontes de renda para experimentar a grade.
 
 A [revisão 6 e sua auditoria](RELATORIO-REVISAO-6.md) partem da revisão 5, commit `c62c89b`. O cartão Hoje usa a estrada em relevo aprovada. Veja também a [execução dos testes](TESTES-REVISAO-6.txt). A arte em `assets/marca.png` é a fonte dos ícones gerados por `npm run build`.
 

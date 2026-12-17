@@ -361,3 +361,63 @@ console.log(
 console.log(
   "OK · H.Forte · só crédito efetivado, 04h, histórico, push por inscrição, expiração, nova tentativa e deduplicação",
 );
+
+{
+  const investimentos = [{ id: "1", name: "CDB", balance: 500 }];
+  function simular(nome, banco, produtos = investimentos, extra = {}) {
+    const estado = {
+        investimentos: [{ id: "manual", nome, banco, valor: 300, ...extra }],
+      },
+      erros = [];
+    aplicarCarteira(
+      estado,
+      { ...itens[0], contas: [], investimentos: produtos },
+      hoje,
+      erros,
+    );
+    return { lista: estado.investimentos, erros };
+  }
+  const distinto = simular("Caixa · CDB", "Inter");
+  assert.deepEqual(
+    distinto.lista.map((i) => [i.banco, i.valor]),
+    [
+      ["Inter", 300],
+      ["Caixa", 500],
+    ],
+  );
+  for (const [nome, banco] of [
+    ["CDB", "Caixa"],
+    ["Caixa · CDB", ""],
+  ]) {
+    const { lista } = simular(nome, banco);
+    assert.equal(lista.length, 1);
+    assert.equal(lista[0].valor, 500);
+    assert.equal(lista[0].id, "manual");
+  }
+  const removido = simular("Caixa · CDB", "", investimentos, {
+    semBancoManual: true,
+    bank: "Caixa",
+  });
+  assert.equal(removido.lista[0].valor, 300);
+  assert(!removido.lista[0].ponteId);
+  const legado = simular("CDB", "", investimentos, {
+    bank: { name: "Caixa" },
+    bankName: "Inter",
+  });
+  assert.deepEqual(
+    legado.lista.map((i) => i.valor),
+    [500],
+  );
+  const ambiguo = simular("CDB", "Caixa", [
+    ...investimentos,
+    { id: "2", name: "CDB", balance: 400 },
+  ]);
+  assert(ambiguo.erros.length);
+  assert.deepEqual(
+    ambiguo.lista.map((i) => i.valor),
+    [300],
+  );
+  console.log(
+    "OK · investimentos por instituição, vínculo único, legado e homônimos",
+  );
+}

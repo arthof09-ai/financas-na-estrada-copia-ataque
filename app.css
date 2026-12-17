@@ -1532,3 +1532,141 @@ details.ano summary:hover {
       0 0 6px #073f39;
   }
 }
+
+/* Carteira */
+.linha.patrimonio,
+.linha.cartao-banco {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(48%);
+  align-items: center;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.patrimonio b,
+.cartao-banco .fatura {
+  text-align: right;
+  white-space: normal;
+}
+.marca.banco {
+  object-fit: contain;
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+img.marca.banco {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--linha);
+}
+.linha small.instituicao {
+  color: var(--verde);
+  font-weight: 700;
+}
+.cartao-banco .situacao,
+.acoes-cartao {
+  grid-column: 1/-1;
+}
+.acoes-cartao {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.cartao-banco .situacao small {
+  margin-top: 4px;
+}
+/* Entradas e despesas do dia */
+.lista-fontes .renda {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(45%) auto;
+  grid-template-areas: "marca nome valor botao";
+}
+.renda .marca {
+  grid-area: marca;
+}
+.titulo-fonte {
+  grid-area: nome;
+}
+.lista-fontes .renda b {
+  grid-area: valor;
+  white-space: normal;
+  text-align: right;
+}
+.renda .somar {
+  grid-area: botao;
+}
+.renda small {
+  grid-column: 2/-1;
+  margin-top: -5px;
+}
+.despesas .somar,
+.despesas .marca {
+  color: var(--vermelho);
+  background: var(--vermelho-claro);
+}
+.despesas b {
+  color: var(--vermelho);
+}
+.lista-fontes.duas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+  position: relative;
+  container-type: inline-size;
+}
+.duas .renda:not(.despesas:last-child:nth-child(odd)) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "marca nome botao" "valor valor botao";
+  gap: 3px 4px;
+  align-content: start;
+  padding-block: 9px;
+}
+.duas .marca {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+.duas .marca.uber {
+  font-size: 0.7rem;
+}
+.duas .marca.f99 {
+  font-size: 1.1rem;
+}
+.duas .somar {
+  margin: 0;
+}
+.duas .renda:not(.despesas:last-child:nth-child(odd)) b {
+  margin: 0;
+  text-align: left;
+}
+.duas .renda small {
+  grid-column: 1/-1;
+  margin: 0;
+  font-size: 0.75rem;
+}
+.duas .despesas:nth-child(odd) {
+  grid-column: 1/-1;
+}
+.duas .titulo-fonte {
+  font-size: 0.84rem;
+}
+@container (max-width: 319px) {
+  .duas .renda:not(.despesas:last-child:nth-child(odd)) {
+    grid-template-areas: "marca nome nome" "valor valor botao";
+    gap: 2px 4px;
+  }
+  .duas .renda b {
+    font-size: 0.87rem;
+  }
+}
+.duas .renda.valor-longo:not(.despesas:last-child:nth-child(odd)) {
+  grid-template-areas: "marca nome botao" "valor valor valor";
+}
+.media-dia small {
+  margin-top: 3px;
+}
+.media-dia b {
+  color: var(--verde);
+}
+
+.duas .renda:nth-last-child(2):nth-child(odd) {
+  border-bottom: none;
+}
