@@ -166,6 +166,19 @@ let cacheDados = null;
 // A contagem usa o bruto confirmado da jornada em centavos, antes de
 // retiradas e gastos. Os valores financeiros continuam integrais.
 const CORTE_DIA_CENTAVOS = 10000;
+// Em importações antigas pode haver frações de centavo. Deslocar a
+// vírgula decimal antes de arredondar evita 1.005 * 100 = 100.499...
+// e reproduz round(numeric, 2) do PostgreSQL, inclusive para negativos.
+function centavosDaJornada(valor) {
+  const bruto = Math.abs(valor);
+  const produto = bruto * 100;
+  if (Number.isInteger(produto)) return Math.sign(valor) * produto;
+  const [mantissa, expoente = "0"] = String(bruto).split("e");
+  return (
+    Math.sign(valor) *
+    Math.round(Number(mantissa + "e" + (Number(expoente) + 2)))
+  );
+}
 function indice() {
   if (cacheDados?.estado === S) return cacheDados;
   const dias = new Map(),
@@ -185,15 +198,16 @@ function indice() {
     if (!meses.has(m)) meses.set(m, { dias: new Set(), fontes: {} });
     d.lista.push(l);
     if (l.estado !== "confirmado") continue;
+    const centavos = centavosDaJornada(l.valor);
     if (l.fonte === "gasto") {
-      d.saiu = r2(d.saiu + l.valor);
+      d.saiu = r2(d.saiu + centavos / 100);
       continue;
     }
     const ajuste = l.fonte === "ajuste",
       f = ajuste ? l.deFonte : l.fonte,
-      valor = ajuste ? -l.valor : l.valor;
+      valor = (ajuste ? -centavos : centavos) / 100;
     d.entrou = r2(d.entrou + valor);
-    if (!ajuste) d.brutoCentavos += Math.round(valor * 100);
+    if (!ajuste) d.brutoCentavos += centavos;
     if (f) {
       fontes.add(f);
       d.fontes[f] = r2((d.fontes[f] || 0) + valor);

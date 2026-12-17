@@ -107,6 +107,6 @@ for (const { data, valores, conta } of jornadas) {
   }
 }
 console.log(
-  "OK · 7 jornadas em dono_resumo e dono_resumo_v40 · corte estrito, gastos, ajustes e pendentes",
+  "OK · 8 jornadas em dono_resumo e dono_resumo_v40 · corte estrito, gastos, ajustes e pendentes",
 );
 await db.close();

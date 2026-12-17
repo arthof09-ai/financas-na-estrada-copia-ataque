@@ -25,7 +25,11 @@
       )
         throw Error("calendário " + data);
     }
-    if (dias !== 3 || somaDia("2025-09-01").entrou !== 8.86)
+    if (
+      dias !== 4 ||
+      somaDia("2025-09-08").entrou !== 1.01 ||
+      somaDia("2025-09-01").entrou !== 8.86
+    )
       throw Error("valores integrais");
     S.settings.testeExtraFolga = true;
     S.settings.folgasPorSemana = 4;
