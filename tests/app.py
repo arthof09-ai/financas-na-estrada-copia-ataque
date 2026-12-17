@@ -25,6 +25,7 @@ with sync_playwright() as pw:
     assert static.locator("#arranque").is_visible()
     assert static.locator('link[rel="stylesheet"]').get_attribute("href") == "app.min.css"
     assert "@import" not in Path("app.min.css").read_text()
+    assert static.locator("#arranque img").evaluate("(img)=>img.naturalWidth===192")
     static.close()
     if (diretorio/"assets/supabase.min.js").exists():
         sdk=browser.new_page(service_workers="block")
@@ -47,7 +48,10 @@ with sync_playwright() as pw:
     click, fill = page.click, page.fill
     page.wait_for_selector(".hero")
     ev("navigator.serviceWorker.ready.then(()=>true)")
-    print("PWA instalado")
+    assert ev("Array.from(document.querySelectorAll('.brand .logo')).every(i=>i.naturalWidth===192)")
+    for icon in json.loads((diretorio/"manifest.webmanifest").read_text())["icons"]:
+        assert ev("""async src=>{const i=new Image();i.src=src;await i.decode();return i.naturalWidth+'x'+i.naturalHeight}""",icon["src"])==icon["sizes"]
+    print("PWA instalado · ícones e abertura OK")
     for w in [320,390,740,992,1400]:
         page.set_viewport_size({"width":w,"height":840})
         for sec in ev("Object.keys(secoes)"):
@@ -134,6 +138,7 @@ with sync_playwright() as pw:
     page.reload()
     page.wait_for_selector(".hero")
     assert ev("UI.dia")== "2025-08-09"
+    assert ev("document.querySelector('header .logo').naturalWidth===192")
     assert ev("Object.keys(S.settings.fontes).length")==1
     page.context.set_offline(False)
     ev("irPara('perfil')")

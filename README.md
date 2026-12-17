@@ -1,6 +1,8 @@
-# Finanças na Estrada · Build 40 · Revisão 3 para avaliação
+# Finanças na Estrada · Build 40 · Revisão 4 para avaliação
 
 O repositório de trabalho é `financas-na-estrada-novo`. A versão em uso pelos motoristas continua no endereço oficial. Esta proposta parte do commit `75d602b`, build 39. Veja a [rodada 3 e o relatório de auditoria](RODADA-3.md), as [correções da revisão 2](CORRECOES-B40.md) e o [diagnóstico original](DIAGNOSTICO.md).
+
+A revisão 4 aplica o F com a estrada à abertura, ao cabeçalho e aos ícones de instalação. A arte em `assets/marca.png` é a fonte dos ícones gerados por `npm run build`.
 
 ## Como avaliar
 
