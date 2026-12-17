@@ -490,7 +490,11 @@ function extraFolgaDaSemana(segunda, hojeRef) {
     dias.push({ data: d, ganho: r2(somaDia(d).entrou) });
   }
   const totalSemana = r2(dias.reduce((t, x) => t + x.ganho, 0));
-  const trabalhados = dias.filter((x) => diaTrabalhado(x.data));
+  /* Decisão expressa do dono (16/12/2026): o teste do extra de folga mantém
+     a regra original dele (dia com qualquer ganho conta; descanso é o dia
+     sem ganho). O corte de mais de R$ 100 vale para o resto do aplicativo,
+     NÃO para este teste. */
+  const trabalhados = dias.filter((x) => x.ganho > 0);
   const porMenor = (a, b) => a.ganho - b.ganho || (a.data < b.data ? -1 : 1);
   let extras = [];
   const marcadas = Array.isArray(S.settings.folgasSemana)
@@ -509,9 +513,7 @@ function extraFolgaDaSemana(segunda, hojeRef) {
        apagavam o extra antes da semana fechar). */
     const descansosFora = dias.filter(
       (x) =>
-        x.data < ref &&
-        !diaTrabalhado(x.data) &&
-        !marcadas.includes(wd(x.data)),
+        x.data < ref && x.ganho <= 0 && !marcadas.includes(wd(x.data)),
     ).length;
     const qtd = Math.max(0, trabMarcados.length - descansosFora);
     extras = [...trabMarcados].sort(porMenor).slice(0, qtd);

@@ -33,7 +33,11 @@
       throw Error("valores integrais");
     S.settings.testeExtraFolga = true;
     S.settings.folgasPorSemana = 4;
-    if (extraFolgaDaSemana("2025-09-01").qtdExtra !== 0)
+    /* Decisão expressa do dono (16/12/2026): o extra de folga mantém a
+       regra original (qualquer ganho conta como trabalhado), por isso a
+       semana sintética tem 7 dias trabalhados e 4 extras — o corte de
+       mais de R$ 100 NÃO se aplica a este teste. */
+    if (extraFolgaDaSemana("2025-09-01").qtdExtra !== 4)
       throw Error("cota de folga");
     for (const valor of [80, 100, 125]) {
       S = estadoVazio();
