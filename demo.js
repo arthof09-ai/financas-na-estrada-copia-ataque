@@ -104,15 +104,24 @@ function criarDemo() {
   persistir();
 }
 function resumoDemo() {
+  const mes = mesDe(hojeISO());
+  const por_fonte = Object.fromEntries(
+    Object.entries(totalMesFonte(mes)).map(([f, v]) => [FONTES[f].nome, v]),
+  );
   return {
     data: [
       {
         email: "Motorista de teste",
-        dias_trabalhados: 9,
-        ultimo_lancamento: hojeISO(),
-        total_mes: 3540,
-        total_geral: 12350,
-        por_fonte: { Uber: 3540 },
+        dias_trabalhados: diasTrabalhadosMes(mes, null),
+        ultimo_lancamento: S.lancamentos
+          .map((l) => l.data)
+          .sort()
+          .at(-1),
+        total_mes: ganhoMesAte(mes, null),
+        total_geral: r2(
+          [...indice().dias.values()].reduce((s, d) => s + d.entrou, 0),
+        ),
+        por_fonte,
       },
     ],
   };

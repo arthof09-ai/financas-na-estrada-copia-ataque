@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 from hashlib import sha256
 from functools import partial
 import sys
@@ -25,6 +26,13 @@ with sync_playwright() as pw:
     assert static.locator('link[rel="stylesheet"]').get_attribute("href") == "app.min.css"
     assert "@import" not in Path("app.min.css").read_text()
     static.close()
+    if (diretorio/"assets/supabase.min.js").exists():
+        sdk=browser.new_page(service_workers="block")
+        sdk.goto(url+"versao-app.json")
+        sdk.add_script_tag(url=url+"assets/supabase.min.js")
+        assert sdk.evaluate("typeof supabase.createClient === 'function'")
+        sdk.close()
+        print("OK · SDK minificado servido localmente")
     page = browser.new_page(viewport={"width": 390, "height": 840})
     errors = []
     page.on("pageerror", lambda e: errors.append(e.stack))
@@ -45,6 +53,8 @@ with sync_playwright() as pw:
         for sec in ev("Object.keys(secoes)"):
             ev("s=>irPara(s)",sec)
             assert ev("document.documentElement.scrollWidth")<=w,(w,sec)
+            if sec=="metas":
+                assert ev("""['#kmMesSalvar','#horasMesSalvar'].every(s=>{let r=document.createRange();r.selectNodeContents($(s));return r.getClientRects().length===1})"""),w
     page.set_viewport_size({"width":390,"height":840})
     ev("irPara('hoje')")
     click(".barra-baixo [data-mais]")
@@ -130,6 +140,8 @@ with sync_playwright() as pw:
     click('[data-demo="2"]')
     page.wait_for_function("perfilDemo===2")
     assert ev("fontesVisiveis()")==["uber"]
+    ev(Path("tests/jornadas.js").read_text(),json.loads(Path("tests/jornadas.json").read_text()))
+    print("OK · dias acima de R$ 100 · 8,86 / 100 / 100,01 / soma acima / soma exata · meta, calendário, folga e 260 → 243 sintético")
     ev(Path("tests/rodada3.js").read_text())
     print("OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos estados vazios")
     ev(Path("tests/regras.js").read_text())

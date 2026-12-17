@@ -24,7 +24,11 @@ function semSegredos(s) {
   return { ...s, settings };
 }
 function chavesLocais() {
-  return JSON.parse(localStorage.getItem(CHAVE + ".pluggy") || "{}");
+  try {
+    const dados = JSON.parse(localStorage.getItem(CHAVE + ".pluggy") || "{}");
+    if (objeto(dados)) return dados;
+  } catch {}
+  return {};
 }
 const objeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const mesValido = (m) =>
@@ -308,6 +312,96 @@ const canon = (v) =>
       : x,
   );
 const iguais = (a, b) => a === b || canon(a) === canon(b);
+// Os IDs das partes são gerados em cada aparelho. Duas classificações
+// concorrentes do mesmo recebimento não são dois recebimentos distintos.
+// Manter o grupo já confirmado e guardar a alternativa inteira para revisão.
+function separarConciliacoes(local, nuvem, base) {
+  const porId = (itens) => new Map(itens.map((x) => [x.id, x]));
+  const antes = porId(base.lancamentos),
+    aqui = porId(local.lancamentos),
+    la = porId(nuvem.lancamentos);
+  const mudou = (l, outro) =>
+    (l.pixId || l.vendaId) &&
+    !iguais(l, antes.get(l.id)) &&
+    !iguais(l, outro.get(l.id));
+  // A exclusão de uma parte também altera o saldo, mesmo sem uma
+  // linha correspondente na lista de lançamentos daquele aparelho.
+  function excluidas(estado, outro) {
+    const removidas = new Set(estado.apagados);
+    return base.lancamentos.filter(
+      (l) => (l.pixId || l.vendaId) && removidas.has(l.id) && outro.has(l.id),
+    );
+  }
+  const exclusoes = excluidas(local, la);
+  const remotos = nuvem.lancamentos
+    .filter((l) => mudou(l, aqui))
+    .concat(excluidas(nuvem, aqui));
+  const pixRemotos = new Set(remotos.map((l) => l.pixId).filter(Boolean));
+  const vendasRemotas = new Set(remotos.map((l) => l.vendaId).filter(Boolean));
+  const pix = new Set(),
+    vendas = new Set();
+  for (const l of local.lancamentos
+    .filter((l) => mudou(l, la))
+    .concat(exclusoes)) {
+    if (pixRemotos.has(l.pixId) || vendasRemotas.has(l.vendaId)) {
+      if (l.pixId) pix.add(l.pixId);
+      if (l.vendaId) vendas.add(l.vendaId);
+    }
+  }
+  if (!pix.size && !vendas.size) return local;
+  const partes = local.lancamentos.filter(
+    (l) => pix.has(l.pixId) || vendas.has(l.vendaId),
+  );
+  const apagadas = exclusoes.filter(
+    (l) => pix.has(l.pixId) || vendas.has(l.vendaId),
+  );
+  const ids = new Set([...partes, ...apagadas].map((l) => l.id));
+  for (const l of [...partes, ...apagadas])
+    if (l.vendaId) vendas.add(l.vendaId);
+  const revisar = {
+    campo: "conciliacao",
+    original: {
+      lancamentos: partes,
+      exclusoes: apagadas,
+      pix: local.pix.filter((p) => pix.has(p.id)),
+      vendasBolo: local.vendasBolo.filter((v) => vendas.has(v.id)),
+    },
+  };
+  const recebimentos = local.pix.filter((p) => !pix.has(p.id));
+  // Se a mesma venda foi associada a outro Pix, devolver o Pix deste
+  // aparelho à fila. Não sobrescrever uma divisão já confirmada na nuvem.
+  for (const id of pix) {
+    const remoto = nuvem.pix.find((p) => p.id === id);
+    if (remoto) recebimentos.push(remoto);
+    else if (!nuvem.apagados.includes(id) && !pixRemotos.has(id)) {
+      const p =
+        base.pix.find((p) => p.id === id) || local.pix.find((p) => p.id === id);
+      if (p)
+        recebimentos.push({
+          ...p,
+          restante: base.pix.find((x) => x.id === id)?.restante ?? p.valor,
+        });
+    }
+  }
+  return {
+    ...local,
+    lancamentos: local.lancamentos.filter((l) => !ids.has(l.id)),
+    apagados: local.apagados.filter(
+      (id) => !pix.has(id) && !vendas.has(id) && !ids.has(id),
+    ),
+    pix: recebimentos,
+    vendasBolo: local.vendasBolo.map((v) =>
+      vendas.has(v.id)
+        ? (nuvem.vendasBolo.find((x) => x.id === v.id) ?? {
+            ...v,
+            estado: "aguardando",
+          })
+        : v,
+    ),
+    revisaoLegado: [...(local.revisaoLegado || []), revisar],
+  };
+}
+
 function fundirEstados(
   local,
   nuvem,
@@ -315,6 +409,7 @@ function fundirEstados(
   divergencias = [],
   escolha = null,
 ) {
+  local = separarConciliacoes(local, nuvem, base);
   const apag = new Set([...local.apagados, ...nuvem.apagados]);
   function unir(l, n, b, caminho) {
     if (l === undefined) return n;
@@ -418,22 +513,61 @@ let baseSync = estadoVazio(),
   bancoErro = false;
 let estadoPersistido = true,
   limpando = false;
+// Uma aba antiga não pode substituir edições offline gravadas por outra.
+let ultimaCopia = null;
+function incorporarPendenciasOutraAba() {
+  if (DEMO || bloqueioCopia) return false;
+  const atual = localStorage.getItem(CHAVE);
+  if (!atual || atual === ultimaCopia) return false;
+  let d;
+  try {
+    d = JSON.parse(atual);
+  } catch {
+    recuperarCopia(atual);
+    return false;
+  }
+  if (d?.pendente !== true || !objeto(d.estado)) return false;
+  const anterior = S,
+    haviaPendencia = pendente,
+    baseAnterior = baseSync;
+  carregar();
+  if (haviaPendencia) {
+    const dif = [];
+    S = fundirEstados(anterior, S, baseAnterior, dif);
+    if (dif.length) {
+      S.revisaoLegado = [
+        ...(S.revisaoLegado || []),
+        ...dif.map((c) => ({
+          campo: "aba." + c.caminho.join("."),
+          original: c.local,
+        })),
+      ];
+    }
+  }
+  revisaoLocal++;
+  cacheDados = null;
+  return true;
+}
 function persistir() {
   if (bloqueioCopia) {
     estadoPersistido = false;
     return;
   }
   try {
-    localStorage.setItem(
-      CHAVE,
-      JSON.stringify({
-        estado: S,
-        conflitos,
-        base: pendente ? baseSync : null,
-        pendente,
-        banco: DEMO ? bancoPendentes : undefined,
-      }),
-    );
+    incorporarPendenciasOutraAba();
+    if (bloqueioCopia) {
+      estadoPersistido = false;
+      return;
+    }
+    const texto = JSON.stringify({
+      estado: S,
+      conflitos,
+      base: pendente ? baseSync : null,
+      pendente,
+      banco: DEMO ? bancoPendentes : undefined,
+    });
+    localStorage.setItem(CHAVE, texto);
+    ultimaCopia = texto;
     estadoPersistido = true;
   } catch {
     estadoPersistido = false;
@@ -466,15 +600,38 @@ function vincularLegado(usuario) {
   const callback = /(?:[?#&])(access_token|code)=/.test(
     location.hash + location.search,
   );
-  localStorage.setItem(
-    MARCA39,
-    JSON.stringify({ usuario: callback ? null : usuario, concluida: false }),
-  );
+  try {
+    localStorage.setItem(
+      MARCA39,
+      JSON.stringify({ usuario: callback ? null : usuario, concluida: false }),
+    );
+  } catch {
+    avisoMigracao =
+      "Sem espaço para migrar a cópia antiga. Os dados foram preservados.";
+  }
 }
 
 function migrarLegado(remoto) {
   if (DEMO) return;
-  const marca = JSON.parse(localStorage.getItem(MARCA39) || "null");
+  const vinculacao = localStorage.getItem(MARCA39);
+  if (vinculacao === null) return;
+  let marca;
+  try {
+    marca = JSON.parse(vinculacao);
+    if (
+      !objeto(marca) ||
+      typeof marca.concluida !== "boolean" ||
+      !(
+        marca.usuario === null ||
+        (typeof marca.usuario === "string" && marca.usuario)
+      )
+    )
+      throw new EstadoIlegivel();
+  } catch {
+    avisoMigracao =
+      "Não foi possível confirmar o vínculo da cópia do build 39. Ela foi preservada separadamente.";
+    return;
+  }
   if (
     !marca ||
     marca.concluida ||
@@ -591,6 +748,7 @@ function avisarRecuperacao() {
 }
 function carregar() {
   const raw = localStorage.getItem(CHAVE);
+  ultimaCopia = raw;
   if (raw !== null) {
     try {
       const d = JSON.parse(raw);
@@ -598,7 +756,7 @@ function carregar() {
         !objeto(d) ||
         !objeto(d.estado) ||
         !Array.isArray(d.estado.lancamentos) ||
-        (d.pendente != null && typeof d.pendente !== "boolean")
+        typeof d.pendente !== "boolean"
       )
         throw new EstadoIlegivel();
       const estado = normalizar(d.estado);
@@ -713,6 +871,8 @@ async function sincronizar(preferencia) {
       if (error) throw error;
       if (sessao?.user.id !== usuario) return false;
       const remoto = data ? normalizar(data.estado) : estadoVazio();
+      if (emEdicao()) return false;
+      incorporarPendenciasOutraAba();
       migrarLegado(remoto);
       // A única origem identificada das antigas chaves é a própria linha sob RLS.
       const st = data?.estado?.settings;
@@ -760,6 +920,7 @@ async function sincronizar(preferencia) {
       }
       if (sessao?.user.id !== usuario) return false;
 
+      if (!emEdicao() && incorporarPendenciasOutraAba()) continue;
       if (seq !== revisaoLocal || emEdicao()) {
         // O formulário ainda referencia objetos de S. Não substituí-los enquanto estiver aberto.
         if (seq !== revisaoLocal) continue;

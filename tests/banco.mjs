@@ -79,4 +79,34 @@ console.log(
 console.log(
   "OK · RLS, confirmação repetida, data, guardião, fonte e resumo restrito",
 );
+const jornadas = JSON.parse(readFileSync("tests/jornadas.json", "utf8"));
+let dias = 0;
+for (const { data, valores, conta } of jornadas) {
+  const linhas = valores.map((valor, i) => ({
+    valor,
+    fonte: i ? "uber" : "bolo",
+  }));
+  linhas.push(
+    { valor: 300, fonte: "gasto" },
+    { valor: 900, fonte: "uber", estado: "pendente" },
+  );
+  if (conta) linhas.push({ valor: 99, fonte: "ajuste" });
+  const lancamentos = linhas.map((l, i) => ({
+    id: data + i,
+    data,
+    estado: "confirmado",
+    ...l,
+  }));
+  await db.query("update estados set estado=estado || $1::jsonb", [
+    JSON.stringify({ lancamentos }),
+  ]);
+  dias += Number(conta);
+  for (const rpc of ["dono_resumo", "dono_resumo_v40"]) {
+    const [res] = await query(`select * from ${rpc}('2025-09')`);
+    assert.equal(res.dias_trabalhados, dias, rpc + " " + data);
+  }
+}
+console.log(
+  "OK · 7 jornadas em dono_resumo e dono_resumo_v40 · corte estrito, gastos, ajustes e pendentes",
+);
 await db.close();

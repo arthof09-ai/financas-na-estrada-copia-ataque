@@ -78,7 +78,10 @@ begin
     from jsonb_array_elements(e.estado->'lancamentos') l
   ), ganhos as (select * from linhas where status='confirmado' and tipo<>'gasto'),
   atual as (select * from ganhos where left(d,7)=mes)
-  select count(distinct d) filter(where tipo<>'ajuste' and valor>0)::integer dias,sum(valor) soma,
+  select (select count(*)::integer from (
+      select d from atual where tipo <> 'ajuste' and d is not null
+      group by d having sum(round(valor,2)) > 100
+    ) jornadas) dias,sum(valor) soma,
      (select max(d)::date from linhas) ultimo,
      (select sum(valor) from ganhos) geral,
      (select jsonb_object_agg(nome,v) from (

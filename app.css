@@ -664,9 +664,13 @@ summary {
   font-size: 0.8rem;
 }
 
+.grupo:has(.vazio [data-acionar^="add"]) > h2 .acao,
+.grupo:has(.vazio [data-acionar="editMeta"]) > h2 .acao {
+  display: none;
+}
 .vazio {
   padding: 18px;
-  margin-top: 12px;
+  margin-block: 12px;
   background: var(--fundo);
   border-radius: var(--raio);
   display: flex;
@@ -750,9 +754,22 @@ input[type="number"] {
 input::-webkit-inner-spin-button {
   appearance: none;
 }
+#kmMesSalvar,
+#horasMesSalvar,
+#calKmSalvar,
+#calHorasSalvar {
+  flex: none;
+  white-space: nowrap;
+}
+#kmMesInput,
+#horasMesInput,
+#calKm,
+#calHoras {
+  min-width: 0;
+}
 .busca {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(160px, 1fr) minmax(195px, 1fr);
   gap: 8px;
 }
 .gradeMes {
@@ -1237,7 +1254,6 @@ details.ano summary:hover {
     font-size: 1.06rem;
   }
 
-
   .grupo {
     padding: 16px;
     border-radius: 17px;
@@ -1277,10 +1293,7 @@ details.ano summary:hover {
     margin: 0;
   }
   .busca {
-    grid-template-columns: 1fr 1fr;
-  }
-  .busca input:first-child {
-    grid-column: span 2;
+    grid-template-columns: minmax(0, 1fr);
   }
   .linha:has(
     [data-edit-comp],

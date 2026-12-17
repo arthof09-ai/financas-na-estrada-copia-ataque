@@ -83,7 +83,8 @@ document.addEventListener(
           i.id === "kmMesInput"
         )
           i.step = "0.01";
-        if (i.id !== "fSaldo" && !i.hasAttribute("min")) i.min = "0";
+        if (!["fSaldo", "fFat"].includes(i.id) && !i.hasAttribute("min"))
+          i.min = "0";
         if (i.hasAttribute("data-rb")) i.min = "0";
       }
       if (i.type === "date") {

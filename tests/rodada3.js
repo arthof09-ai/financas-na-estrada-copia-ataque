@@ -36,6 +36,21 @@
     pix.hora = "00:10";
     check(!tentarCasamento(venda(2, "23:50")), "não atravessar meia-noite");
     S = estadoVazio();
+    S.pix = [{ id: "editar", data, valor: 100, restante: 100 }];
+    aplicarPartePix(S.pix[0], "uber", 60);
+    editarLancamento(S.lancamentos[0].id);
+    $("#eValor").value = "90";
+    $("#eSalvar").click();
+    check(S.pix[0].restante === 10, "saldo após edição");
+    editarLancamento(S.lancamentos[0].id);
+    $("#eValor").value = "110";
+    $("#eSalvar").click();
+    check(
+      S.pix[0].restante === 10 && S.lancamentos[0].valor === 90,
+      "excesso bloqueado",
+    );
+    fecharTudo();
+    S = estadoVazio();
     UI.dia = data;
     irPara("hoje");
     $("#tela-hoje .vazio button").click();
@@ -47,6 +62,12 @@
       check($("#modal.aberto"), "formulário " + id);
       fecharTudo();
     }
+    formCartao(null);
+    $("#fNome").value = "Estorno";
+    $("#fFat").value = "-25.47";
+    $("#fSalvar").click();
+    check(S.cartoes[0].fatura === -25.47, "crédito na fatura");
+    S = estadoVazio();
     irPara("lancamentos");
     filtro.busca = "xx";
     render();
@@ -67,6 +88,18 @@
     );
     $("#avisos").click();
     check($("#modal .vazio button"), "ação de avisos");
+    fecharTudo();
+    importarJSON({
+      transactions: [{ amount: "1.234,56", date: data, category: "Uber" }],
+      bankAccounts: [{ balance: "-1.234,56" }],
+      records: [{ kind: "diaria_total", amount: "1.234,56" }],
+    });
+    check(
+      S.lancamentos[0].valor === 1234.56 &&
+        S.contas[0].saldo === -1234.56 &&
+        S.recordesBase[0].valor === 1234.56,
+      "importação brasileira",
+    );
     for (const el of $$(".vazio"))
       check(
         el.querySelector("svg") && el.querySelector("button"),

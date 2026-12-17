@@ -163,6 +163,9 @@ function atualizarVenda(l) {
   if (v) Object.assign(v, { data: l.data, valor: l.valor });
 }
 let cacheDados = null;
+// A contagem usa o bruto confirmado da jornada em centavos, antes de
+// retiradas e gastos. Os valores financeiros continuam integrais.
+const CORTE_DIA_CENTAVOS = 10000;
 function indice() {
   if (cacheDados?.estado === S) return cacheDados;
   const dias = new Map(),
@@ -170,11 +173,16 @@ function indice() {
     fontes = new Set();
   for (const l of S.lancamentos) {
     if (!dias.has(l.data))
-      dias.set(l.data, { lista: [], fontes: {}, entrou: 0, saiu: 0 });
+      dias.set(l.data, {
+        lista: [],
+        fontes: {},
+        entrou: 0,
+        saiu: 0,
+        brutoCentavos: 0,
+      });
     const d = dias.get(l.data),
       m = mesDe(l.data);
     if (!meses.has(m)) meses.set(m, { dias: new Set(), fontes: {} });
-    const mes = meses.get(m);
     d.lista.push(l);
     if (l.estado !== "confirmado") continue;
     if (l.fonte === "gasto") {
@@ -185,7 +193,7 @@ function indice() {
       f = ajuste ? l.deFonte : l.fonte,
       valor = ajuste ? -l.valor : l.valor;
     d.entrou = r2(d.entrou + valor);
-    if (!ajuste && valor > 0) mes.dias.add(l.data);
+    if (!ajuste) d.brutoCentavos += Math.round(valor * 100);
     if (f) {
       fontes.add(f);
       d.fontes[f] = r2((d.fontes[f] || 0) + valor);
@@ -195,6 +203,8 @@ function indice() {
   // fonte esgotada não gera débito em outro dia do mesmo mês.
   for (const [data, d] of dias) {
     const mes = meses.get(mesDe(data));
+    if (d.brutoCentavos > 0) mes.temGanhos = true;
+    if (d.brutoCentavos > CORTE_DIA_CENTAVOS) mes.dias.add(data);
     for (const [f, v] of Object.entries(d.fontes)) {
       if (v <= 0) delete d.fontes[f];
       else mes.fontes[f] = r2((mes.fontes[f] || 0) + v);
@@ -218,6 +228,9 @@ function ganhoMesAte(mes, antes) {
   }
   return t;
 }
+function diaTrabalhado(dia) {
+  return indice().meses.get(mesDe(dia))?.dias.has(dia) ?? false;
+}
 function diasTrabalhadosMes(mes, antes) {
   return [...(indice().meses.get(mes)?.dias || [])].filter(
     (d) => !antes || d < antes,
@@ -237,7 +250,7 @@ function filtrarExtrato() {
 }
 function controlesExtrato(n) {
   return `<h2>Histórico de lançamentos</h2><div class="busca campo"><input type="search" aria-label="Buscar no histórico" placeholder="Buscar nota, valor ou data" id="busca" value="${esc(filtro.busca)}"><select aria-label="Filtrar fonte" id="fFonte"><option value="">Todas as fontes</option>${[...catalogo(), "gasto", "ajuste"].map((f) => `<option value="${f}" ${filtro.fonte === f ? "selected" : ""}>${esc(FONTES[f].nome)}</option>`).join("")}</select>
- <input type="month" aria-label="Mês" id="fMes" value="${filtro.mes}"></div><div class="flex"><span class="pequeno">${n} dias com lançamentos</span> <button class="link" id="limpa">Limpar filtros</button></div>`;
+ <input type="month" aria-label="Mês" id="fMes" value="${filtro.mes}"></div><div class="flex"><span class="pequeno">${n === 1 ? "1 dia com lançamentos" : n + " dias com lançamentos"}</span> <button class="link" id="limpa">Limpar filtros</button></div>`;
 }
 function ligarExtrato(n) {
   const atualizarFiltro = () => {
@@ -390,6 +403,39 @@ function render() {
     (S.revisaoLegado?.length
       ? `${S.revisaoLegado.length} dados antigos precisam de revisão. Os originais estão no backup em Perfil e ficaram fora dos cálculos.`
       : "");
+  const isoladas =
+    S.revisaoLegado?.filter(
+      (r) =>
+        r?.campo === "conciliacao" && Array.isArray(r.original?.lancamentos),
+    ) || [];
+  if (isoladas.length) {
+    const aviso = $("#avisoLegado");
+    aviso.textContent =
+      "Uma classificação concorrente foi separada para evitar crédito duplicado. A classificação já sincronizada foi mantida.";
+    const b = document.createElement("button");
+    b.className = "btn peq";
+    b.textContent = "Conferir";
+    b.onclick = () =>
+      abrirModal(
+        `<h3>Classificações separadas</h3><p>Estas alterações ficaram separadas dos totais. Confira os lançamentos antes de fazer alterações.</p>${isoladas
+          .flatMap((r) => [
+            ...r.original.lancamentos,
+            ...(Array.isArray(r.original.exclusoes)
+              ? r.original.exclusoes
+              : []
+            ).map((x) => ({ ...x, exclusao: true })),
+          ])
+          .filter((l) => objeto(l))
+          .map(
+            (l) =>
+              `<div class="linha"><span>${l.exclusao ? "Exclusão suspensa · " : ""}${esc(l.data)} · ${esc(FONTES[l.fonte].nome)}</span><b>${fmt(l.valor)}</b></div>`,
+          )
+          .join(
+            "",
+          )}<button class="btn" data-go="lancamentos">Ver extrato</button>`,
+      );
+    aviso.append(b);
+  }
   const sec = UI.secao,
     dia = UI.dia,
     hoje = hojeISO(),
@@ -492,7 +538,7 @@ function metasHoje() {
     [
       "Semana",
       faltaSem,
-      `Meta de ${fmt(m.semanal)}. Faltam em média ${fmt(faltaSem / restantes)} por dia até domingo. O extra de folga fica fora desta conta.`,
+      `Meta de ${fmt(m.semanal)}. ${restantes === 1 ? "Resta 1 dia" : "Restam " + restantes + " dias"}, contando hoje. Faltam em média ${fmt(faltaSem / restantes)} por dia até domingo. O extra de folga fica fora desta conta.`,
       ef.totalConta,
       m.semanal,
     ],
@@ -516,7 +562,7 @@ function metasHoje() {
     top +
     dados.map(linha).join("") +
     (ef.ligado
-      ? `<button class="link" data-titulo="Extra de folga" data-info="O extra fica no dia e no mês. O cálculo da semana pode mudar até domingo.">${ic("star")} Extra de folga · ${fmt(ef.totalExtra)}</button>`
+      ? `<button class="link" data-titulo="Extra de folga" data-info="${ef.qtdExtra === 1 ? "1 dia extra" : ef.qtdExtra + " dias extras"} nesta semana. O extra fica no dia e no mês. O cálculo da semana pode mudar até domingo.">${ic("star")} Extra de folga · ${fmt(ef.totalExtra)}</button>`
       : "")
   );
 }

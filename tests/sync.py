@@ -163,6 +163,26 @@ with sync_playwright() as p:
     assert ev("""numeroLegado('-1.234.567,80')===-1234567.8 && numeroLegado('1.234')===1.234 &&
          numeroLegado('12.34,56')===null && numeroLegado('1.234.567')===1234567""")
     print("OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-BR")
+    ev("""()=>{
+      localStorage.clear();
+      localStorage.setItem(MARCA39,"{");
+      localStorage.setItem(CHAVE+".pluggy","{");
+      localStorage.setItem(CHAVE+".lugar",JSON.stringify({secao:"perfil",cal:{nivel:"mes",mes:3}}));
+      limpando=true;
+    }""")
+    page.reload()
+    page.wait_for_function("ultimaSyncOk!==null",timeout=4000)
+    assert ev("UI.secao==='perfil' && UI.cal.nivel==='anos' && localStorage.getItem(MARCA39)==='{' && !writes")
+    ev("""async()=>{
+       const novo=structuredClone(S);
+       novo.lancamentos.push({id:'outra',valor:101,data:'2025-08-12',fonte:'uber',estado:'confirmado'});
+       localStorage.setItem(CHAVE,JSON.stringify({estado:novo,base:S,pendente:true}));
+       await sincronizarEntrada()
+    }""")
+    assert ev("registro.estado.lancamentos.some(l=>l.id==='outra')")
+    print("OK · calendário e chaves auxiliares inválidas, pendência de outra aba")
+    ev(Path("tests/conciliacao.js").read_text())
+    print("OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente")
     assert not errors,errors
     print("OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta")
     browser.close()

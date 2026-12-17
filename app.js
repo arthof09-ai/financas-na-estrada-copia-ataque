@@ -370,7 +370,12 @@ function calcRecordes(linhas, boloExtra, kmMeses, mesesFechados) {
   );
   const kmMesRec = Object.assign({}, kmMeses || {});
   for (const mf of mesesFechados || []) {
-    if (!detalhados.has(mf.mes) && mes[mf.mes] <= 0) delete mesTotal[mf.mes];
+    if (
+      !detalhados.has(mf.mes) &&
+      mes[mf.mes] <= 0 &&
+      mesTotal[mf.mes] === mes[mf.mes]
+    )
+      delete mesTotal[mf.mes];
     if (mesTotal[mf.mes] === undefined) {
       mesTotal[mf.mes] = mf.total;
       if (!kmMesRec[mf.mes] && mf.km) kmMesRec[mf.mes] = mf.km;
@@ -485,7 +490,7 @@ function extraFolgaDaSemana(segunda, hojeRef) {
     dias.push({ data: d, ganho: r2(somaDia(d).entrou) });
   }
   const totalSemana = r2(dias.reduce((t, x) => t + x.ganho, 0));
-  const trabalhados = dias.filter((x) => x.ganho > 0);
+  const trabalhados = dias.filter((x) => diaTrabalhado(x.data));
   const porMenor = (a, b) => a.ganho - b.ganho || (a.data < b.data ? -1 : 1);
   let extras = [];
   const marcadas = Array.isArray(S.settings.folgasSemana)
@@ -503,7 +508,10 @@ function extraFolgaDaSemana(segunda, hojeRef) {
        folga tirada (a meio da semana, senao, os dias por trabalhar
        apagavam o extra antes da semana fechar). */
     const descansosFora = dias.filter(
-      (x) => x.data < ref && x.ganho <= 0 && !marcadas.includes(wd(x.data)),
+      (x) =>
+        x.data < ref &&
+        !diaTrabalhado(x.data) &&
+        !marcadas.includes(wd(x.data)),
     ).length;
     const qtd = Math.max(0, trabMarcados.length - descansosFora);
     extras = [...trabMarcados].sort(porMenor).slice(0, qtd);
@@ -600,9 +608,9 @@ function importarJSON(obj) {
     throw new Error("formato não reconhecido");
   const N = estadoVazio();
   const st = obj.settings || {};
-  N.settings.metaMes = +st.monthlyGoal || 0;
-  N.settings.diasPlanejados = +st.plannedWorkDays || 24;
-  N.settings.precoBolo = +st.cakePrice > 0 ? +st.cakePrice : 10;
+  N.settings.metaMes = st.monthlyGoal ?? 0;
+  N.settings.diasPlanejados = st.plannedWorkDays ?? 24;
+  N.settings.precoBolo = st.cakePrice ?? 10;
   N.settings.bancoBolo = st.cakeBank || "";
   for (const t of obj.transactions) {
     const fonte =
@@ -614,7 +622,10 @@ function importarJSON(obj) {
       data: t.date,
       hora: "",
       fonte,
-      valor: Math.abs(+t.amount || 0),
+      valor:
+        numeroLegado(t.amount) === null
+          ? t.amount
+          : Math.abs(numeroLegado(t.amount)),
       nota: t.note || "",
       estado: t.status === "pendente" ? "pendente" : "confirmado",
     });
@@ -623,7 +634,7 @@ function importarJSON(obj) {
     N.contas.push({
       id: uid(),
       nome: (b.bank || "") + (b.label ? " · " + b.label : ""),
-      saldo: +b.balance || 0,
+      saldo: b.balance ?? 0,
       atualizadoEm: b.updatedAt || "",
     });
   for (const c of obj.creditCards || [])
@@ -632,7 +643,7 @@ function importarJSON(obj) {
       nome: c.name || "Cartão",
       final: c.last4 || "",
       vencDia: +c.dueDay || 1,
-      fatura: +c.invoiceAmount || 0,
+      fatura: c.invoiceAmount ?? 0,
       pagoCiclo: c.paidThisCycle ? c.lastPaidMonth || null : null,
     });
   for (const f of obj.fixedItems || []) {
@@ -644,7 +655,7 @@ function importarJSON(obj) {
     N.compromissos.push({
       id: uid(),
       nome: f.name || "Compromisso",
-      valor: +f.amount || 0,
+      valor: f.amount ?? 0,
       vencDia: +f.dueDay || 1,
       tipo: f.kind === "receita" ? "receita" : "despesa",
       pagoCiclo,
@@ -654,7 +665,7 @@ function importarJSON(obj) {
     N.investimentos.push({
       id: uid(),
       nome: i.name || "Investimento",
-      valor: +i.amount || 0,
+      valor: i.amount ?? 0,
       atualizadoEm: i.updatedAt || "",
     });
   for (const h of obj.historyMonths || []) {
@@ -669,7 +680,7 @@ function importarJSON(obj) {
     }
     N.historico.push({
       mes,
-      total: +h.total || 0,
+      total: h.total ?? 0,
       km: h.km || 0,
       dias: h.daysWorked || 0,
     });
@@ -680,7 +691,7 @@ function importarJSON(obj) {
     N.recordesBase.push({
       escopo: m[1] || "geral",
       tipo: m[2],
-      valor: +r.amount || 0,
+      valor: r.amount ?? 0,
       rotulo: r.label || "",
     });
   }
@@ -727,21 +738,12 @@ function restaurarLugar() {
     if (!p) return;
     if (p.secao && SECOES_ATIVAS.some((x) => x.id === p.secao))
       UI.secao = p.secao;
-    if (
-      !p.acompanha &&
-      typeof p.dia === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(p.dia) &&
-      p.dia <= hojeISO()
-    )
-      UI.dia = p.dia;
-    if (p.cal && typeof p.cal === "object")
-      UI.cal = {
-        nivel: ["anos", "ano", "mes"].includes(p.cal.nivel)
-          ? p.cal.nivel
-          : "anos",
-        ano: p.cal.ano || null,
-        mes: p.cal.mes || null,
-      };
+    if (!p.acompanha && diaValido(p.dia) && p.dia <= hojeISO()) UI.dia = p.dia;
+    if (p.cal?.nivel === "mes" && mesValido(p.cal.mes))
+      UI.cal = { nivel: "mes", ano: p.cal.mes.slice(0, 4), mes: p.cal.mes };
+    else if (p.cal?.nivel === "ano" && anoValido(p.cal.ano))
+      UI.cal = { nivel: "ano", ano: String(p.cal.ano), mes: null };
+    else UI.cal = { nivel: "anos", ano: null, mes: null };
   } catch (e) {}
 }
 window.addEventListener("pagehide", guardarLugar);
@@ -987,7 +989,7 @@ function renderLancamentos() {
       : "");
   $("#tela-lancamentos").innerHTML = `
   ${bancoGrupo}
-  <div class="grupo" ${pixPend.length ? "" : "hidden"}>
+  <div class="grupo">
     <h2>A confirmar (Pix)</h2>
     ${
       pixPend.length
@@ -1221,6 +1223,23 @@ function boloPixChegou(vendaId) {
     },
   );
 }
+// Enquanto existe saldo pendente, manter classificados + restante = valor original.
+function corrigirPartePix(l, novoValor) {
+  if (!l.pixId) return true;
+  const p = S.pix.find((x) => x.id === l.pixId);
+  if (!p) return true;
+  const novo = r2(p.restante + l.valor - novoValor);
+  if (novo < 0 || novo > p.valor) {
+    toast("O novo valor ultrapassa o saldo disponível neste Pix.");
+    return false;
+  }
+  p.restante = novo;
+  if (!novo) {
+    registarApagado(p.id);
+    S.pix = S.pix.filter((x) => x.id !== p.id);
+  }
+  return true;
+}
 function editarLancamento(id) {
   const l = S.lancamentos.find((x) => x.id === id);
   if (!l) return;
@@ -1259,6 +1278,7 @@ function editarLancamento(id) {
       toast("Valor inválido");
       return;
     }
+    if (!corrigirPartePix(l, r2(v))) return;
     l.valor = r2(v);
     l.data = $("#eData").value || l.data;
     l.nota = $("#eNota").value.slice(0, 200);
@@ -1281,6 +1301,7 @@ function editarLancamento(id) {
       `${f.nome} de ${fmt(l.valor)} (${rotuloDia(l.data)}) será apagado.`,
       "Apagar",
       () => {
+        if (!corrigirPartePix(l, 0)) return;
         desligarVenda(l);
         registarApagado(id);
         S.lancamentos = S.lancamentos.filter((x) => x.id !== id);
@@ -1336,7 +1357,7 @@ function renderContas() {
             `data-acionar="addConta"`,
           )
     }
-    <div class="pequeno">Toque numa conta para atualizar o saldo.</div>
+    ${S.contas.length ? '<div class="pequeno">Toque numa conta para atualizar o saldo.</div>' : ""}
   </div>
   <div class="grupo">
     <h2>${ic("credit-card")} Cartões <span class="acao"><button class="btn peq" id="addCartao">+ Cartão</button></span></h2>
@@ -1679,9 +1700,10 @@ function sufixoBolo(de, ate, bruto) {
 function detalheMesDados(mes) {
   const g = ganhoMesAte(mes, null);
   const fontes = totalMesFonte(mes);
-  const temLanc = g > 0 || Object.keys(fontes).length > 0;
+  const temLanc = !!indice().meses.get(mes)?.temGanhos;
   const h = (S.historico || []).find((x) => x.mes === mes);
   return {
+    temGanhos: temLanc,
     total: temLanc ? g : h ? h.total || 0 : 0,
     fontes,
     original: h,
@@ -1705,8 +1727,10 @@ function resumoAno(ano) {
     hist = 0;
   const fontes = {};
   const extras = [];
+  let possuiMes = false;
   for (let m = 1; m <= 12; m++) {
     const d = detalheMesDados(ano + "-" + String(m).padStart(2, "0"));
+    if (d.temGanhos || d.importado) possuiMes = true;
     total = r2(total + d.total);
     dias += d.dias;
     km += d.km || 0;
@@ -1723,7 +1747,7 @@ function resumoAno(ano) {
       extras.push(x);
     }
   const anual = S.anos[ano];
-  if (anual && !hist && !Object.keys(fontes).length && !extras.length) {
+  if (anual && !possuiMes && !extras.length) {
     total = anual.total;
     dias = anual.dias || 0;
     km = anual.km || 0;
@@ -1990,6 +2014,7 @@ function renderMetas() {
         : ""
     }
     <div class="linha"><span>Dias trabalhados</span><b>${diasTrab}</b></div>
+    <p class="pequeno">O dia conta quando a soma dos ganhos confirmados passa de R$ 100,00, antes de gastos e ajustes. Todos os ganhos entram no total.</p>
     <div class="linha"><span>Média por dia trabalhado</span><b>${diasTrab ? fmt(ganho / diasTrab) : "—"}</b></div>
     <div class="campo"><label>Km do mês (contador do painel do carro)</label>
       <div style="display:flex;gap:8px"><input id="kmMesInput" type="number" inputmode="numeric" min="0" step="1" value="${kmMesVal || ""}" placeholder="Ex.: 3500">
@@ -2957,7 +2982,7 @@ async function renderDev() {
         return `<div class="linha"><span>${esc(u.email || "")}<br>${u.total_geral == null ? "" : `Geral · ${fmt(u.total_geral)}<br>`}<span class="pequeno">${u.dias_trabalhados} dia(s) trabalhado(s) no mês · último lançamento: ${u.ultimo_lancamento ? dataCurta(u.ultimo_lancamento) : "—"}${fontes ? "<br>" + esc(fontes) : ""}</span></span><span class="valor-pos">${fmt(u.total_mes)}</span></div>`;
       })
       .join("");
-    el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">${legado ? "Resumo compatível com a versão 39. O total geral não está disponível neste servidor." : "Dias trabalhados, ganhos do mês e último lançamento."}</p>${linhas || estadoInicial("users", "Sem contas no resumo", "Os usuários aparecem após a primeira sincronização.", "Atualizar resumo", `data-go="dev"`)}</div>`;
+    el.innerHTML = `<div class="grupo"><h2>Desenvolvedor — resumo de todos</h2><p class="pequeno">${legado ? "Resumo compatível com a versão 39. O total geral está indisponível. Servidores antigos podem contar dias com até R$ 100." : "Dias com ganhos confirmados acima de R$ 100, ganhos do mês e último lançamento."}</p>${linhas || estadoInicial("users", "Sem contas no resumo", "Os usuários aparecem após a primeira sincronização.", "Atualizar resumo", `data-go="dev"`)}</div>`;
   } catch (e) {
     el.innerHTML = `<div class="grupo"><h2>Desenvolvedor</h2><p class="pequeno">Não consegui carregar o resumo agora (sem rede?). Tente de novo daqui a pouco.</p></div>`;
   }
