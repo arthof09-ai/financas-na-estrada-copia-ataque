@@ -35,19 +35,32 @@ if (demo) {
   ])
     copyFileSync(arq, join(destino, arq));
 }
-const desenho = ler("assets/marca.svg");
+// O PNG é a arte aprovada. O SVG serve apenas para enquadrar o bitmap
+// nos tamanhos de instalação, sem redesenhar a letra.
+const marca = readFileSync("assets/marca.png").toString("base64");
 for (const [arquivo, lado] of [
   ["icon-192.png", 192],
   ["icon-512.png", 512],
   ["apple-touch-icon.png", 180],
   ["maskable-512.png", 512],
 ]) {
-  const svg = arquivo.startsWith("maskable")
-    ? desenho
-    : desenho.replace(
-        '<g id="estrada">',
-        '<g id="estrada" transform="translate(-51.2 -51.2) scale(1.2)">',
-      );
+  // A máscara circular do Android exige toda a letra no raio de 40%.
+  // Espelhar apenas as bordas verdes para completar a margem de segurança.
+  const mascara = arquivo.startsWith("maskable");
+  const escala = mascara ? 0.95 : 1.24;
+  const faixas = mascara ? [-1, 0, 1] : [0];
+  const espelho = (i) => (i === 0 ? 1 : -1);
+  const blocos = faixas.flatMap((x) =>
+    faixas.map(
+      (y) =>
+        `<use xlink:href="#arte" transform="translate(${x * 1248} ${y * 1248}) scale(${espelho(x)} ${espelho(y)})"/>`,
+    ),
+  );
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1254" height="1254" viewBox="-627 -627 1254 1254">
+    <defs><image id="arte" x="-627" y="-627" width="1254" height="1254" xlink:href="data:image/png;base64,${marca}"/></defs>
+    <rect x="-627" y="-627" width="1254" height="1254" fill="#003c29"/>
+    <g transform="scale(${escala}) translate(8 12)">${blocos.join("")}</g>
+  </svg>`;
   salvar(
     arquivo,
     new Resvg(svg, { fitTo: { mode: "width", value: lado } }).render().asPng(),
