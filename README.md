@@ -1,6 +1,6 @@
-# Finanças na Estrada · Build 40 · Revisão 2 para avaliação
+# Finanças na Estrada · Build 40 · Revisão 3 para avaliação
 
-O repositório de trabalho é `financas-na-estrada-novo`. A versão em uso pelos motoristas continua no endereço oficial. Esta proposta parte do commit `75d602b`, build 39. Veja as [correções para reanálise](CORRECOES-B40.md) e o [diagnóstico original](DIAGNOSTICO.md).
+O repositório de trabalho é `financas-na-estrada-novo`. A versão em uso pelos motoristas continua no endereço oficial. Esta proposta parte do commit `75d602b`, build 39. Veja a [rodada 3 e o relatório de auditoria](RODADA-3.md), as [correções da revisão 2](CORRECOES-B40.md) e o [diagnóstico original](DIAGNOSTICO.md).
 
 ## Como avaliar
 
@@ -10,7 +10,7 @@ Fora do endereço oficial, a versão abre em modo de teste. Há três perfis fic
 2. Crie uma fonte em Novo lançamento ou em Perfil. Lance, ajuste, renomeie e oculte. Confira a mesma origem na semana expandida, no resumo, no calendário e nos recordes. Ocultar preserva os lançamentos passados.
 3. Abra um dia pelo calendário. Confira o dia no lançamento e use Fechar o dia para km e horas. O contador do mês pode ser informado em Metas ou no mês do calendário.
 4. No perfil Completo, confira uma pendência de banco em Lançamentos. Altere a data e a fonte antes de confirmar. A confirmação da demonstração é local.
-5. Registre uma venda no Pix às 23h50 e um Pix maior às 00h10 na mesma jornada. Divida o saldo. O valor pendente só conta para o recorde do produto até a confirmação.
+5. Registre uma venda no Pix às 23h50 e um Pix às 00h10 na mesma jornada. Confira que ficam separados. Para testar a conciliação automática, registre uma segunda venda às 00h20 de valor inferior ao Pix. Divida o saldo. O valor pendente só conta para o recorde do produto até a confirmação.
 6. Alterne os perfis, recarregue a página e confira o retorno ao lugar anterior. Teste a instalação em um navegador com suporte a PWA.
 
 ## Conferência de funcionalidades
@@ -31,13 +31,19 @@ Fora do endereço oficial, a versão abre em modo de teste. Há três perfis fic
 | Perfil | Fontes, produto, dados, exportação e importação do backup ou formato antigo, link de configuração, limpeza do aparelho. Na versão conectada também há Google, sair, chaves locais, estado de sincronização, notificações e reparo de inscrição. |
 | Desenvolvedor | Só o dono. Dias, último lançamento, total mensal, composição e total geral dos lançamentos confirmados. O teste exibe um exemplo fictício. |
 
+## Dias trabalhados
+
+Somente jornadas com soma de ganhos confirmados acima de R$ 100,00 contam como trabalhadas. Gastos, ajustes e pendências ficam fora dessa soma. A regra vale para o calendário, as médias, o cálculo da meta, o extra de folga e os resumos do dono. Um dia de R$ 100,00 mantém esse ganho nos totais e acrescenta zero dias. Um agregado importado sem detalhes conserva a contagem fornecida.
+
 ## Compatibilidade e limites
 
 O JSON por usuário continua em `public.estados`. As fontes personalizadas usam IDs estáveis em `settings.fontes`, com visibilidade em `settings.ativas`. O build preserva campos desconhecidos, recordes, IDs apagados e referências importadas. A unidade de lançamento é a jornada local iniciada às 04h. Ponte e rotinas do servidor usam Recife. A meta semanal usa a proporção de sete dias do mês. No plano semanal, o número de folgas determina os dias planejados. Para o extra, os dias marcados e as compensações contam. No plano mensal, valem os menores ganhos além da cota.
 
 A sessão Google usa a chave do SDK no mesmo domínio. O cache financeiro e a navegação agora incluem o ID da conta. Na primeira abertura, a sessão existente recebe automaticamente os dados de `financasNaEstrada.v1` e a navegação de `financas-lugar`. O aplicativo registra a migração uma vez por aparelho, conserva a origem e reenvia pendências após uma leitura válida. Se a atualização ocorrer sem sessão, a cópia sem identificação espera a correspondência de IDs com a conta na nuvem. Uma conta sem vínculo não recebe esses dados.
 
-A fusão compara a última versão confirmada, as mudanças deste aparelho e a leitura atual. A escrita exige a revisão lida. Se duas pessoas alterarem o mesmo campo, o aplicativo mantém o valor local para revisão e envia as outras alterações. Cada divergência permite escolher entre aparelho e nuvem. Uma exclusão explícita por ID prevalece. O guardião continua obrigatório. Clientes antigos ainda podem sobrescrever campos de um ID já existente. O cache local continua sujeito à cota do navegador, especialmente ao guardar a base e a edição offline. O histórico do custo do produto usa o custo atual como na versão 39. O banco traz até 200 pendências por consulta.
+A fusão compara a última versão confirmada, as mudanças deste aparelho e a leitura atual. A escrita exige a revisão lida. Se duas pessoas alterarem o mesmo campo, o aplicativo mantém o valor local para revisão e envia as outras alterações. Cada divergência permite escolher entre aparelho e nuvem. Uma exclusão explícita por ID prevalece na fusão comum. Se dois aparelhos classificarem simultaneamente o mesmo Pix ou venda, o grupo já sincronizado permanece nos totais e a alternativa fica separada para conferência. O guardião continua obrigatório. Clientes antigos ainda podem sobrescrever campos de um ID já existente. O cache local continua sujeito à cota do navegador, especialmente ao guardar a base e a edição offline. O histórico do custo do produto usa o custo atual como na versão 39. O banco traz até 200 pendências por consulta.
+
+Se a cópia local atual estiver corrompida, o aplicativo separa o original e disponibiliza o download na conta correspondente. A consulta à nuvem continua. Não limpe os dados do navegador durante uma recuperação.
 
 ## Homologação e publicação futura
 
@@ -51,10 +57,10 @@ A demonstração publicada contém uma configuração separada, sem URL, e-mail 
 
 ## Execução e testes
 
-A versão estática compilada já acompanha o código. Depois de editar os fontes, execute `npm ci` e `npm run build` com Node.js 24. O comando regenera os ícones, `app.min.css`, `app.min.js` e `sw.js`. Para criar uma demonstração isolada, use `node build.mjs --demo ../demo-b40` em uma pasta de destino vazia. Sirva a raiz em localhost, por exemplo com `python -m http.server 3000 --bind 127.0.0.1`. Navegadores precisam de HTTPS ou localhost para o service worker. A fonte DM Sans, os ícones Lucide e o SDK Supabase estão em assets, com licenças. Para cada novo build, atualize a lista de recursos do worker, seu cache e os dois identificadores de versão.
+A versão estática compilada já acompanha o código. Depois de editar os fontes, execute `npm ci` e `npm run build` com Node.js 24. O comando regenera os ícones, `app.min.css`, `app.min.js` e `sw.js`. Para criar uma demonstração isolada, use `node build.mjs --demo ../demo-b40` em uma pasta de destino vazia. Sirva a raiz em localhost, por exemplo com `python -m http.server 3000 --bind 127.0.0.1`. Navegadores precisam de HTTPS ou localhost para o service worker. A fonte DM Sans, os ícones Lucide e o SDK Supabase estão em assets, com licenças. O cliente conectado usa assets/supabase.min.js. O pacote de demonstração dispensa o SDK. Para cada novo build, atualize a lista de recursos do worker, seu cache e os dois identificadores de versão.
 
-Com as dependências instaladas, Python com Playwright e o executável `chromium` no PATH, `npm test` recompila e executa as três suítes.
+Com as dependências instaladas, Python com Playwright e o executável `chromium` no PATH, `npm test` recompila e executa os testes de interface, sincronização, banco e demonstração isolada.
 
 - `python tests/app.py` usa Playwright e Chromium. Verifica larguras de 320 a 1.400 px, lançamentos, fonte, lote, banco simulado, Pix, planos, calendário, parcelas, PWA offline, isolamento, fusão e virada do dia.
-- `python tests/sync.py` simula a interface Supabase com estado legado, erros de leitura e escrita, concorrência, revisão de conflito e troca de conta.
+- `python tests/sync.py` e `python tests/sync.py --min` simulam a interface Supabase com estado legado, erros de leitura e escrita, concorrência, revisão de conflito e troca de conta.
 - `node tests/banco.mjs` usa @electric-sql/pglite em memória. Verifica as políticas de acesso com identidades simuladas, repetição da confirmação, data, guardião e resumo. Não conecta o banco real.
