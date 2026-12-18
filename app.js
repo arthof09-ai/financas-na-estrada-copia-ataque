@@ -2356,7 +2356,7 @@ function guiaPerfil(tipo, passo = 0) {
   const etapas = banco
     ? [
         [
-          "Abra o Meu Pluggy",
+          "Abra o serviço de conexão",
           "Entre na sua conta pelo endereço oficial. Escolha a opção de conectar uma instituição. No modo de teste, use este guia só para conhecer o processo.",
         ],
         [
@@ -2373,7 +2373,7 @@ function guiaPerfil(tipo, passo = 0) {
         ],
         [
           "Confira no aplicativo",
-          "A ponte consulta os dados a cada 4 horas. Veja os saldos em Contas e revise cada movimento no Extrato antes de confirmar. Se faltar uma conta, confira a autorização no banco ou no Meu Pluggy. Você pode revogar o acesso no banco.",
+          "A ponte consulta os dados a cada 4 horas. Veja os saldos em Contas e revise cada movimento no Extrato antes de confirmar. Se faltar uma conta, confira a autorização no banco ou no serviço de conexão. Você pode revogar o acesso no banco.",
         ],
       ]
     : [
@@ -2399,7 +2399,7 @@ function guiaPerfil(tipo, passo = 0) {
    <div class="passo-guia"><span class="pequeno">Passo ${passo + 1} de ${etapas.length}</span>
    <div class="barra"><i style="width:${(100 * (passo + 1)) / etapas.length}%"></i></div>
    <h4>${titulo}</h4><p>${detalhe}</p>
-   ${banco && !passo && !DEMO ? '<a href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir Meu Pluggy</a>' : ""}
+   ${banco && !passo && !DEMO ? '<a href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir o serviço de conexão</a>' : ""}
    </div><div class="modal-botoes">
     ${passo ? `<button class="btn sec" id="guiaVoltar">${ic("chevron-left", 16)} Anterior</button>` : ""}
     <button class="btn" id="guiaSeguir">${passo + 1 === etapas.length ? "Concluir" : "Próximo " + ic("chevron-right", 16)}</button></div>`);
@@ -2419,10 +2419,10 @@ function renderPerfil() {
     <button class="btn" id="pSalvarCfg">Salvar configurações</button></details>
   <div class="grupo">
     <h2>${ic("landmark")} Conectar banco</h2>
-    <p class="pequeno">A ligação pela Pluggy permite consultar os dados que você autorizar. Esta ponte não movimenta dinheiro. Nunca informe a senha do banco aqui nem compartilhe códigos de segurança.</p>
+    <p class="pequeno">A ligação com o banco permite consultar os dados que você autorizar. Esta ponte não movimenta dinheiro. Nunca informe a senha do banco aqui nem compartilhe códigos de segurança.</p>
     <button class="btn" id="verTutorial">Ver tutorial ${ic("chevron-right", 17)}</button>
     <details ${DEMO ? "hidden" : ""}><summary>Conexões bancárias · chaves locais</summary>
-    <p class="pequeno">Chaves da sua conta <b>Meu Pluggy</b>. Ficam guardadas <b>só neste aparelho</b>. A ponte automática usa as credenciais configuradas no servidor. Estes campos são apenas para consulta local.</p>
+    <p class="pequeno">Chaves da sua conta no <b>serviço de conexão</b>. Ficam guardadas <b>só neste aparelho</b>. A ponte automática usa as credenciais configuradas no servidor. Estes campos são apenas para consulta local.</p>
     <div class="campo"><label>Client ID</label><input id="pPluggyId" type="text" value="${esc(chavesLocais().pluggyId)}" placeholder="00000000-0000-0000-0000-000000000000"></div>
     <div class="campo"><label>Client Secret</label><input id="pPluggySecret" type="password" value="${esc(chavesLocais().pluggySecret)}" placeholder="••••••••"></div>
     <button class="btn" id="pSalvarPluggy">Salvar chaves</button></details></div>
@@ -2825,7 +2825,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 10.1;
+  REVISAO_APP = 10.2;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

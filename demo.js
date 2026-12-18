@@ -83,7 +83,7 @@ function criarDemo() {
     valor: 275,
     vencDia: Math.min(31, d + 2),
   });
-  if (perfilDemo === PERFIL_CARTEIRA_REAL) carteiraReal(dia, mes);
+  if (perfilDemo === PERFIL_CARTEIRA_REAL) carteiraReal(dia);
   else carteiraExemplo(dia, d, mes);
   S.historico.push({ mes: "2025-08", total: 8050.33, dias: 22, km: 3128 });
   S.recordesBase.push({
@@ -119,7 +119,7 @@ function carteiraExemplo(dia, d, mes) {
     atualizadoEm: dia,
   });
 }
-function carteiraReal(dia, mes) {
+function carteiraReal(dia) {
   const d = +dia.slice(8);
   // Como a ponte gravou em produção: banco e rótulo com o nome do agregador,
   // a instituição certa só no nome. Saldos e faturas são fictícios.
@@ -148,19 +148,14 @@ function carteiraReal(dia, mes) {
       saldo: 212.5,
     }),
   );
+  // Único cartão confirmado no contexto do dono: o da Caixa (fica com a mãe
+  // dele). Nome e final reais não estão no repositório; fatura fictícia.
+  // Nenhum cartão que o dono não tem aparece como se fosse dele.
   S.cartoes.push(
-    daPonte("demo-cartao-inter", "cartoes-demo-inter", {
-      nome: "Inter Mastercard",
-      final: "2345",
+    daPonte("demo-cartao-caixa", "cartoes-demo-caixa", {
+      nome: "Caixa · Cartão de crédito",
       vencDia: Math.min(31, d + 5),
       fatura: 414,
-    }),
-    daPonte("demo-cartao-itau", "cartoes-demo-itau", {
-      nome: "Itaú Visa",
-      final: "1240",
-      vencDia: d,
-      fatura: 852.34,
-      pagoCiclo: mes,
     }),
   );
   // Movimento a confirmar gravado com o agregador: o Extrato usa a conta ligada.

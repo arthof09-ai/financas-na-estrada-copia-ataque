@@ -70,7 +70,7 @@ Fiz quatro críticas, uma por ângulo, e um julgamento final. Régua de 0 a 1.00
 
 ## Decisões para o coordenador (PENDENTE)
 
-1. **Guia "Conectar banco" no Perfil.** Ali o nome "Meu Pluggy" aparece como ferramenta de conexão, nunca como instituição. São o passo "Abra o Meu Pluggy", o link "Abrir Meu Pluggy" e o texto das chaves. Mantive esses trechos porque retirá-los tiraria instruções do aplicativo. Se a regra "nunca aparece em nenhuma tela" valer também para esse guia, a troca é de texto e leva poucos minutos.
+1. **Guia "Conectar banco" no Perfil. RESOLVIDO na revisão 10.2.** O documento de contexto geral (seção 9) manda que o nome da ferramenta nunca apareça "em tela nenhuma". Os cinco textos passaram a dizer "serviço de conexão": o passo do guia, a dica do último passo, o link, a introdução e as chaves locais. Nenhum passo, link ou campo foi retirado, e o link continua abrindo o mesmo endereço. Um teste confere o Perfil, cada passo do guia e todos os textos visíveis do código.
 2. **Implantação.** Sem implantar `puxar-banco`, a carga das 4 em 4 horas continua gravando "MeuPluggy". Com a função nova, a primeira puxada grava Caixa, Inter, Itaú e Digio e corrige os movimentos pendentes. O aplicativo da revisão 10 já mostra tudo certo mesmo antes disso.
 
 ## Perfil de teste "Carteira real" (complemento da revisão 10)
@@ -82,18 +82,19 @@ O endereço de teste ganhou um quarto perfil de demonstração. Os passos para e
 3. No quadro **Modo de teste**, tocar em **Carteira real**, o quarto botão, à direita de "Só Uber". O aplicativo recarrega nesse perfil.
 4. Tocar em **Contas** na barra de baixo.
 
-A carteira tem a forma exata dos dados de produção: quatro contas com `banco` e `instituicaoPonte` gravados como "MeuPluggy", vínculo da ponte e os nomes reais ("Caixa · Poupança final 3605-0", "Inter · Corrente final 4726-5", "Itaú", "Digio Uber Conta"). Inclui dois cartões gravados do mesmo jeito (Inter e Itaú) e um movimento a confirmar no Extrato também com "MeuPluggy". Saldos e faturas são fictícios. Lançamentos, metas e fontes seguem o perfil **Completo**.
+A carteira tem a forma exata dos dados de produção: quatro contas com `banco` e `instituicaoPonte` gravados como "MeuPluggy", vínculo da ponte e os nomes reais ("Caixa · Poupança final 3605-0", "Inter · Corrente final 4726-5", "Itaú", "Digio Uber Conta"). Tem um cartão gravado do mesmo jeito, o da Caixa, único citado no documento de contexto, e um movimento a confirmar no Extrato também com "MeuPluggy". Saldos e faturas são fictícios. Lançamentos, metas e fontes seguem o perfil **Completo**.
 
 Em Contas aparecem Caixa, Inter, Itaú e Digio com logos e cores da paleta, quatro fatias no gráfico e total de R$ 2.728,75. "MeuPluggy" não aparece em Hoje, Contas nem Extrato. [Captura do seletor](docs/revisao10/escolher-perfil.png) · [Captura de Contas](docs/revisao10/perfil-carteira-real.png).
 
 - Os perfis Completo, Semanal e Só Uber continuam gerando os mesmos dados. A carteira de exemplo só foi movida para uma função própria, na mesma ordem.
 - Os quatro botões ficam em duas linhas de dois, para "Completo" não quebrar a 320 px.
-- **Versão 40 · revisão 10.1.** `versao-app.json`, `REVISAO_APP` e o cache do service worker (`40.10.1`) subiram, porque a revisão 10 já estava publicada. Assim o aplicativo de teste se atualiza sozinho ao abrir e mostra o perfil novo sem limpar dados. As verificações das revisões 7 a 10 só tiveram o número de versão esperado atualizado.
-- PENDENTE: os nomes dos cartões do dono não estão no repositório. "Inter Mastercard" e "Itaú Visa" são exemplos.
+- **Versão 40 · revisão 10.2.** A 10.1 trouxe o perfil e a 10.2 o texto do guia e o cartão único. A cada entrega subiram `versao-app.json`, `REVISAO_APP` e o cache do service worker (`40.10.2`), porque a anterior já estava publicada no endereço de teste. Assim o aplicativo de teste se atualiza sozinho ao abrir, sem limpar dados. As verificações das revisões 7 a 10 só tiveram o número de versão esperado atualizado.
+- Na 10.1 havia dois cartões de exemplo ("Inter Mastercard" e "Itaú Visa"). Saíram na 10.2 pela regra "nada que o dono não tenha pode aparecer como se fosse dele".
+- PENDENTE: nome, final e origem do cartão real da Caixa não estão no repositório. "Caixa · Cartão de crédito" é provisório. Ver a pergunta ao coordenador na conversa.
 
 ## Execução e escopo
 
 - `npm test` terminou com código 0: compilação, PWA, sincronização, banco local, ponte simulada, revisões 6 a 10 em fontes e minificado, e demonstração.
 - `deno check supabase/functions/puxar-banco/index.ts` terminou com código 0. Deno 2.9.9.
-- SHA-256 do `app.min.js` entregue e testado por HTTP (revisão 10.1): `51ae7faf9f44cc70a97f5cbda2e87f5d09b301e9d38647422fd43dd5a06eef31`.
+- SHA-256 do `app.min.js` entregue e testado por HTTP (revisão 10.2): `22e7c429d854812cd54ededf0d2ba93037562b0c83a5c7f222f3ae00f1d83cd1`.
 - Nenhuma mudança de SQL. Sem implantação, sem alteração da `main` e sem acesso ao repositório oficial ou às contas reais.

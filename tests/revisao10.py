@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 10 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===10.1")
+    assert ev("REVISAO_APP===10.2")
     def sem_agregador(onde="body"):
         texto=p.inner_text(onde)
         assert "pluggy" not in texto.lower(), texto
@@ -145,7 +145,7 @@ with sync_playwright() as pw:
     p.wait_for_function("perfilDemo===3 && S.contas.length===4 && !navegando && !agendado")
     assert ev("""S.contas.length===4 && S.contas.every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy') &&
       S.contas.map(c=>c.nome).join('|')==='Caixa · Poupança final 3605-0|Inter · Corrente final 4726-5|Itaú|Digio Uber Conta' &&
-      S.cartoes.length===2 && S.cartoes.every(c=>c.banco==='MeuPluggy') && !S.investimentos.length""")
+      S.cartoes.length===1 && S.cartoes.every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy') && !S.investimentos.length""")
     toque('.barra-baixo [data-go="hoje"]')
     assert ev("UI.secao==='hoje' && !!$('.hero')")
     sem_agregador()
@@ -168,16 +168,34 @@ with sync_playwright() as pw:
         p.wait_for_timeout(300)
         p.screenshot(path="docs/revisao10/perfil-carteira-real.png")
         p.set_viewport_size({"width":320,"height":740})
+    # Cartão da Caixa com logo; nenhum cartão inventado.
+    assert ev("""$$('#tela-contas .identidade').filter(e=>$('img',e)?.src.endsWith('/caixa.png')).length===2""")
     toque('.barra-baixo [data-go="lancamentos"]')
     assert ev("$$('.selo-banco').some(e=>e.textContent==='Digio' && $('img',e).src.endsWith('/digio.png'))")
     sem_agregador()
+    # Perfil e guia "Conectar banco": o serviço de conexão nunca é nomeado,
+    # nem nos trechos ocultos no modo de teste; o link continua no guia.
+    ev("irPara('perfil')")
+    p.wait_for_function("!navegando && !agendado && !!$('#verTutorial')")
+    assert "pluggy" not in ev("$('#tela-perfil').textContent").lower()
+    toque('#verTutorial')
+    for _ in range(6):
+        assert "pluggy" not in ev("$('#modal').textContent").lower()
+        if ev("$('#guiaSeguir').textContent.includes('Concluir')"): break
+        toque('#guiaSeguir')
+    toque('#guiaSeguir')
+    fonte=Path("app.min.js").read_text() if mini else check_output(["node","--input-type=module","-e","import {fontes} from './fontes.mjs';process.stdout.write(fontes())"]).decode()
+    import re
+    visiveis=[t for t in re.findall(r">([^<>]*)<", fonte) if "pluggy" in t.lower()]
+    assert not visiveis, visiveis
+    assert 'href="https://meu.pluggy.ai/"' in fonte
     # Os outros perfis continuam como estavam.
     ev("irPara('perfil')")
     p.wait_for_function("!navegando && !agendado && !!$('[data-demo=\"0\"]')")
     p.locator('[data-demo="0"]').tap()
     p.wait_for_function("perfilDemo===0 && S.contas.length===1 && !navegando && !agendado")
     assert ev("S.contas.length===1 && S.contas[0].banco==='Inter' && S.cartoes[0].nome==='Cartão principal' && S.investimentos[0].banco==='Caixa'")
-    print("OK · perfil de teste \"Carteira real\": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas e Extrato")
+    print("OK · perfil de teste \"Carteira real\": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas, Extrato, Perfil e guia de conexão")
     assert not erros, erros
     print("OK · campo que casa vence, nome manual mantido, emissor não decide, agregador nunca é instituição e 320 a 1400 px")
     p.unroute_all(behavior="ignoreErrors")
