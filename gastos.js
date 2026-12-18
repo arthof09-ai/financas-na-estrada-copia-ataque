@@ -544,6 +544,8 @@ function corpoCartao(k, g, hoje) {
   const inicio = inicioHistorico(todas);
   return `<section class="grupo cartao-gastos">
     <h2>${cabecalhoBanco(k, "Cartão")}</h2>
+    <div class="cartao-resumo"><span>Fatura do mês</span><b>${fmt(k.fatura)}</b><small>${esc(textoVencimento(vencimentoCartao(k, hoje)))}</small></div>
+    <details class="detalhes-cartao" open><summary>${ic("chevron-right", 16)}Detalhes do cartão<small>limite, disponível e mínimo</small></summary>${detalhesCartao(k, vencimentoCartao(k, hoje))}</details>
     ${interruptorGestao(k)}
     ${
       !conta
