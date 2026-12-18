@@ -102,7 +102,7 @@ function formFonte(f) {
   };
 }
 function perfilFontes() {
-  return `${DEMO ? `<div class="grupo"><h2>Modo de teste</h2><p>Dados fictícios salvos neste navegador. Use apenas exemplos.</p><div class="seg">${["Completo", "Semanal", "Só Uber"].map((n, i) => `<button data-demo="${i}" class="${i === perfilDemo ? "sel" : ""}">${n}</button>`).join("")}</div><button class="link" id="resetDemo">Restaurar exemplos deste perfil</button></div>` : ""}
+  return `${DEMO ? `<div class="grupo"><h2>Modo de teste</h2><p>Dados fictícios salvos neste navegador. Use apenas exemplos.</p><div class="seg perfis-demo">${["Completo", "Semanal", "Só Uber", "Carteira real"].map((n, i) => `<button data-demo="${i}" class="${i === perfilDemo ? "sel" : ""}">${n}</button>`).join("")}</div><button class="link" id="resetDemo">Restaurar exemplos deste perfil</button></div>` : ""}
  <div class="grupo"><h2>Fontes de renda<button class="acao link" data-nova>${ic("plus", 17)} Nova fonte</button></h2>
  <p class="pequeno">Escolha o que aparece ao lançar. O histórico continua disponível quando você oculta uma fonte.</p>
  ${catalogo()

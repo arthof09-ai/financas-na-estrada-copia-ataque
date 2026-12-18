@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 10 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===10")
+    assert ev("REVISAO_APP===10.1")
     def sem_agregador(onde="body"):
         texto=p.inner_text(onde)
         assert "pluggy" not in texto.lower(), texto
@@ -132,5 +132,53 @@ with sync_playwright() as pw:
         assert ev("document.documentElement.scrollWidth<=innerWidth")
     # Catálogo: o agregador nunca é instituição, em nenhuma grafia.
     assert ev("""['MeuPluggy','Meu Pluggy','meu-pluggy','PLUGGY','Pluggy'].every(b=>identidadeBanco({banco:b}).nome==='' && seloBanco({banco:b})==='')""")
+    # Perfil "Carteira real" do modo de teste, escolhido pelos toques do dono:
+    # botão "Modo de teste" no topo → "Carteira real" → Contas.
+    p.set_viewport_size({"width":320,"height":740})
+    ev("irPara('hoje')")
+    toque('button.teste[data-go="perfil"]')
+    assert ev("$$('[data-demo]').map(b=>b.textContent).join()")=="Completo,Semanal,Só Uber,Carteira real"
+    assert ev("document.documentElement.scrollWidth<=innerWidth && $('.seg').scrollWidth<=$('.seg').clientWidth+1")
+    if mini and '--capturas' in sys.argv:
+        p.screenshot(path="docs/revisao10/escolher-perfil.png")
+    p.locator('[data-demo="3"]').tap()
+    p.wait_for_function("perfilDemo===3 && S.contas.length===4 && !navegando && !agendado")
+    assert ev("""S.contas.length===4 && S.contas.every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy') &&
+      S.contas.map(c=>c.nome).join('|')==='Caixa · Poupança final 3605-0|Inter · Corrente final 4726-5|Itaú|Digio Uber Conta' &&
+      S.cartoes.length===2 && S.cartoes.every(c=>c.banco==='MeuPluggy') && !S.investimentos.length""")
+    toque('.barra-baixo [data-go="hoje"]')
+    assert ev("UI.secao==='hoje' && !!$('.hero')")
+    sem_agregador()
+    toque('.barra-baixo [data-go="contas"]')
+    ordem=['caixa','inter','itau','digio']; valores=[1240,860.35,415.9,212.5]
+    assert ev("""(([ordem,valores])=>$$('.chave-banco').length===4 && $$('[data-fatia]').length===4 &&
+      $$('.chave-banco').every((e,i)=>{
+        const k=ordem[i], nome=marcasBancarias.find(([c])=>c===k)[1];
+        return $('.nome-legenda',e).textContent===nome && $('img',e).src.endsWith('/'+k+'.png') &&
+          e.style.getPropertyValue('--cor-banco')===coresInstituicoes[k] &&
+          $$('[data-fatia]')[i].getAttribute('stroke')===coresInstituicoes[k] && $('b',e).textContent===fmt(valores[i]);
+      }))""",[ordem,valores])
+    assert ev("$('.soma-carteira strong').textContent===fmt(2728.75) && !$('.ativos span.marca.banco')")
+    assert ev("$$('img.banco').filter(i=>/(inter|itau)\\.png$/.test(i.src)).length>=4")
+    sem_agregador()
+    if mini and '--capturas' in sys.argv:
+        ev("window.scrollTo({top:0,behavior:'instant'})")
+        ev("Promise.all($$('img.banco').map(i=>i.decode()))")
+        p.set_viewport_size({"width":390,"height":1500})
+        p.wait_for_timeout(300)
+        p.screenshot(path="docs/revisao10/perfil-carteira-real.png")
+        p.set_viewport_size({"width":320,"height":740})
+    toque('.barra-baixo [data-go="lancamentos"]')
+    assert ev("$$('.selo-banco').some(e=>e.textContent==='Digio' && $('img',e).src.endsWith('/digio.png'))")
+    sem_agregador()
+    # Os outros perfis continuam como estavam.
+    ev("irPara('perfil')")
+    p.wait_for_function("!navegando && !agendado && !!$('[data-demo=\"0\"]')")
+    p.locator('[data-demo="0"]').tap()
+    p.wait_for_function("perfilDemo===0 && S.contas.length===1 && !navegando && !agendado")
+    assert ev("S.contas.length===1 && S.contas[0].banco==='Inter' && S.cartoes[0].nome==='Cartão principal' && S.investimentos[0].banco==='Caixa'")
+    print("OK · perfil de teste \"Carteira real\": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas e Extrato")
     assert not erros, erros
     print("OK · campo que casa vence, nome manual mantido, emissor não decide, agregador nunca é instituição e 320 a 1400 px")
+    p.unroute_all(behavior="ignoreErrors")
+    browser.close()

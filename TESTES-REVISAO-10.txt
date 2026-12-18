@@ -3,7 +3,7 @@
 > build
 > node build.mjs
 OK · SDK minificado servido localmente
-OK · HTTP app.min.js 162780 bytes · SHA256 95eb040849bed986d11f0c151d9f7a5a380e983a8e24383eaad772f1659cb9f0
+OK · HTTP app.min.js 163884 bytes · SHA256 51ae7faf9f44cc70a97f5cbda2e87f5d09b301e9d38647422fd43dd5a06eef31
 PWA instalado · ícones e abertura OK
 Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
 OK · marcas da conta, cartão e investimento disponíveis offline
@@ -12,7 +12,7 @@ OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos est
 OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
 Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
 Fusão, conflito e exclusão OK
-Tempos de montagem em ms {'500': 3, '5000': 15, '20000': 19}
+Tempos de montagem em ms {'500': 2, '5000': 12, '20000': 21}
 Virada às 04h OK
 OK · sincronização com os fontes
 OK · normalização de três perfis legados e isolamento de registros inválidos
@@ -23,7 +23,7 @@ OK · cópia 40 corrompida, download, isolamento, base danificada e valores pt-B
 OK · calendário e chaves auxiliares inválidas, pendência de outra aba
 OK · dois aparelhos, mesmo Pix integral, divisão parcial, venda e lançamento independente
 OK · entrada do build 39, leitura e escrita recusadas, corrida, conflito e segunda conta
-OK · sincronização com app.min.js intacto · SHA256 95eb040849bed986d11f0c151d9f7a5a380e983a8e24383eaad772f1659cb9f0
+OK · sincronização com app.min.js intacto · SHA256 51ae7faf9f44cc70a97f5cbda2e87f5d09b301e9d38647422fd43dd5a06eef31
 OK · normalização de três perfis legados e isolamento de registros inválidos
 OK · RPC ausente, erro de permissão e retomada de confirmação
 OK · migração automática de lançamento pendente e lugar, sem compartilhamento
@@ -97,14 +97,16 @@ Revisão 10 · fontes
 OK · forma real: 4 logos, 4 fatias (Inter, Itaú, Caixa, Digio), totais e nenhum agregador em Contas
 OK · cartão, aviso de fatura e formulários de conta e cartão sem agregador, estado intacto
 OK · extrato com instituição da conta ligada, COMPE preservado, Uber Conta e movimento sem conta sem rótulo
+OK · perfil de teste "Carteira real": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas e Extrato
 OK · campo que casa vence, nome manual mantido, emissor não decide, agregador nunca é instituição e 320 a 1400 px
 Revisão 10 · minificado
 OK · forma real: 4 logos, 4 fatias (Inter, Itaú, Caixa, Digio), totais e nenhum agregador em Contas
 OK · cartão, aviso de fatura e formulários de conta e cartão sem agregador, estado intacto
 OK · extrato com instituição da conta ligada, COMPE preservado, Uber Conta e movimento sem conta sem rótulo
+OK · perfil de teste "Carteira real": escolhido por toque, forma exata de produção, 4 logos, 4 fatias e cores, sem agregador em Hoje, Contas e Extrato
 OK · campo que casa vence, nome manual mantido, emissor não decide, agregador nunca é instituição e 320 a 1400 px
 OK · demonstração isolada sem SDK no HTML, cache ou arquivos
-OK · HTTP app.min.js 162376 bytes · SHA256 37a7e576af896e4372768f0be1f875c1ad29c11fd966347a5f25fb997e8883b6
+OK · HTTP app.min.js 163480 bytes · SHA256 5a3a8ab63d4bbd7c6a740606571f880e8b0eb7e9364be5873387b201f0735867
 PWA instalado · ícones e abertura OK
 Fontes, lançamento conjunto, ajuste, banco, Pix e produto OK
 OK · marcas da conta, cartão e investimento disponíveis offline
@@ -113,5 +115,5 @@ OK · interrupção por saldo, meia-noite, defesa dos recordes e ações dos est
 OK · ajustes, catálogo, horas, mês híbrido e taxas da semana e do ano
 Planos, calendário, parcelas, PWA offline e isolamento dos perfis OK
 Fusão, conflito e exclusão OK
-Tempos de montagem em ms {'500': 9, '5000': 16, '20000': 17}
+Tempos de montagem em ms {'500': 6, '5000': 19, '20000': 18}
 Virada às 04h OK
