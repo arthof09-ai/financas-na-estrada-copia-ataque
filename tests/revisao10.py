@@ -151,7 +151,7 @@ with sync_playwright() as pw:
     p.wait_for_function("perfilDemo===3 && S.contas.length===4 && !navegando && !agendado")
     assert ev("""S.contas.length===4 && S.contas.every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy') &&
       S.contas.map(c=>c.nome).join('|')==='Caixa · Poupança final 3605-0|Inter · Corrente final 4726-5|Itaú|Digio Uber Conta' &&
-      S.cartoes.length===3 && S.cartoes.every(c=>c.banco==='MeuPluggy' && c.instituicao==='' && c.ponteId) &&
+      S.cartoes.length===3 && [...S.contas,...S.cartoes].every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy' && !('instituicao' in c) && c.ponteId) &&
       S.cartoes.map(c=>[c.id,c.nome,c.final,c.vencDia].join('/')).join('|')===
         'carga0034/Caixa Visa Gold/4380/28|pluggy-cartoes-demo-inter/Inter MASTERCARD/6607/12|pluggy-cartoes-demo-itau/Itaú MASTERCARD/4668/10' && !S.investimentos.length""")
     toque('.barra-baixo [data-go="hoje"]')

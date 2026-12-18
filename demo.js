@@ -149,13 +149,14 @@ function carteiraReal(dia, d, mes) {
   );
   // Os três cartões do dono como estão no estado real (confirmado pelo
   // coordenador no servidor em 18/12/2026): criados pela ponte, nome, final e
-  // vencimento reais, banco "MeuPluggy" e instituicao vazio. Faturas fictícias.
+  // vencimento reais, banco e instituicaoPonte "MeuPluggy", sem o campo
+  // instituicao. Faturas fictícias.
   // Fatura já vencida no mês do teste aparece paga: o exemplo não inventa
   // atraso que o dono não tem.
   const cartao = (id, ponte, extra) => ({
     id: id ?? "pluggy-" + ponte,
     banco: "MeuPluggy",
-    instituicao: "",
+    instituicaoPonte: "MeuPluggy",
     ponteId: "pluggy-" + ponte,
     atualizadoEm: dia,
     ...extra,
