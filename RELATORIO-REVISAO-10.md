@@ -92,9 +92,18 @@ Em Contas aparecem Caixa, Inter, Itaú e Digio com logos e cores da paleta, quat
 - Na 10.1 havia dois cartões de exemplo ("Inter Mastercard" e "Itaú Visa"). Saíram na 10.2 pela regra "nada que o dono não tenha pode aparecer como se fosse dele".
 - PENDENTE: nome, final e origem do cartão real da Caixa não estão no repositório. "Caixa · Cartão de crédito" é provisório. Ver a pergunta ao coordenador na conversa.
 
+## Item 13 · título "Diária" (revisão 10.3, decisão do dono)
+
+O quadro da tela Hoje que se chamava "De onde veio" agora se chama **Diária**. Mudou só o título. Ordem, conteúdo, botão "Gerenciar" e comportamento continuam iguais.
+
+- `painel.js`: título do quadro na tela Hoje.
+- `app.js`: dica do formulário de ajuste, que cita o mesmo quadro. "A baixa aparece também na "Diária" e nos recordes dela."
+- Mantidos, por não nomearem esse quadro: "De onde veio este dinheiro?" (pergunta ao classificar um Pix), "De onde veio no mês" (subtítulo do Resumo do mês no Calendário) e "dizer de onde veio" (ajuda do Pix). Os relatórios antigos também ficam como estão, porque são histórico.
+- `tests/revisao7.py` passou a exigir "Diária" no título e a ausência de "De onde veio". Versão 40 · revisão 10.3, cache `40.10.3`.
+
 ## Execução e escopo
 
 - `npm test` terminou com código 0: compilação, PWA, sincronização, banco local, ponte simulada, revisões 6 a 10 em fontes e minificado, e demonstração.
 - `deno check supabase/functions/puxar-banco/index.ts` terminou com código 0. Deno 2.9.9.
-- SHA-256 do `app.min.js` entregue e testado por HTTP (revisão 10.2): `22e7c429d854812cd54ededf0d2ba93037562b0c83a5c7f222f3ae00f1d83cd1`.
+- SHA-256 do `app.min.js` entregue e testado por HTTP (revisão 10.3): `549a526310016315108f9aec418a1b4184389eb05f118874dc7a8a3d1dad69ff`.
 - Nenhuma mudança de SQL. Sem implantação, sem alteração da `main` e sem acesso ao repositório oficial ou às contas reais.

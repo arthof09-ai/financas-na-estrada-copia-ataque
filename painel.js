@@ -782,7 +782,7 @@ function renderHoje() {
  ${dia !== hojeISO() ? `<button class="btn voltar-hoje" data-go="hoje">${ic("calendar-days", 18)} Voltar para hoje</button>` : ""}
  </div>
  <div class="grupo metas">${metasHoje()}</div>
- <div class="grupo fontes"><h2>${ic("layers", 22)} De onde veio<button class="link acao" data-go="perfil">Gerenciar</button></h2>
+ <div class="grupo fontes"><h2>${ic("layers", 22)} Diária<button class="link acao" data-go="perfil">Gerenciar</button></h2>
  <div class="lista-fontes${fontes.length + 1 > 4 ? " duas" : ""}">
  ${[...fontes, "gasto"]
    .map((f) => {

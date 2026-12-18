@@ -2583,7 +2583,7 @@ function folhaValor(fonte) {
             .map((x) => `<option value="${x}">${esc(FONTES[x].nome)}</option>`)
             .join(
               "",
-            )}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também no "De onde veio" e nos recordes dela.</div></div>`
+            )}</select><div class="pequeno">Escolhendo a fonte, a baixa aparece também na "Diária" e nos recordes dela.</div></div>`
         : ""
     }
     <div class="campo"><label>Dia</label><input id="vData" type="date" value="${diaDaFolha()}"></div>
@@ -2825,7 +2825,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 10.2;
+  REVISAO_APP = 10.3;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

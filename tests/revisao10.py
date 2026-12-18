@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 10 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===10.2")
+    assert ev("REVISAO_APP===10.3")
     def sem_agregador(onde="body"):
         texto=p.inner_text(onde)
         assert "pluggy" not in texto.lower(), texto
