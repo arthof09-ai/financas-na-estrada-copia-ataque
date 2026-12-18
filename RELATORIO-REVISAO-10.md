@@ -82,7 +82,7 @@ O endereço de teste ganhou um quarto perfil de demonstração. Os passos para e
 3. No quadro **Modo de teste**, tocar em **Carteira real**, o quarto botão, à direita de "Só Uber". O aplicativo recarrega nesse perfil.
 4. Tocar em **Contas** na barra de baixo.
 
-A carteira tem a forma exata dos dados de produção: quatro contas com `banco` e `instituicaoPonte` gravados como "MeuPluggy", vínculo da ponte e os nomes reais ("Caixa · Poupança final 3605-0", "Inter · Corrente final 4726-5", "Itaú", "Digio Uber Conta"). Tem um cartão gravado do mesmo jeito, o da Caixa, único citado no documento de contexto, e um movimento a confirmar no Extrato também com "MeuPluggy". Saldos e faturas são fictícios. Lançamentos, metas e fontes seguem o perfil **Completo**.
+A carteira tem a forma exata dos dados de produção: quatro contas com `banco` e `instituicaoPonte` gravados como "MeuPluggy", vínculo da ponte e os nomes reais ("Caixa · Poupança final 3605-0", "Inter · Corrente final 4726-5", "Itaú", "Digio Uber Conta"). Tem os três cartões reais do dono, como estão no estado dele (confirmado pelo coordenador no servidor em 18/12/2026): criados pela ponte, com `banco` "MeuPluggy" e `instituicao` vazio. São "Caixa Visa Gold" final 4380, vencimento dia 28, id `carga0034`; "Inter MASTERCARD" final 6607, dia 12; e "Itaú MASTERCARD" final 4668, dia 10. Nos dois últimos, o id é igual ao `ponteId`. Os `ponteId` do teste têm o mesmo formato com identificadores fictícios. As faturas são fictícias. Uma fatura com vencimento já passado no mês do teste aparece paga, para o exemplo não mostrar um atraso que o dono não tem. Também há um movimento a confirmar no Extrato com "MeuPluggy". Saldos e faturas são fictícios. Lançamentos, metas e fontes seguem o perfil **Completo**.
 
 Em Contas aparecem Caixa, Inter, Itaú e Digio com logos e cores da paleta, quatro fatias no gráfico e total de R$ 2.728,75. "MeuPluggy" não aparece em Hoje, Contas nem Extrato. [Captura do seletor](docs/revisao10/escolher-perfil.png) · [Captura de Contas](docs/revisao10/perfil-carteira-real.png).
 
@@ -90,7 +90,8 @@ Em Contas aparecem Caixa, Inter, Itaú e Digio com logos e cores da paleta, quat
 - Os quatro botões ficam em duas linhas de dois, para "Completo" não quebrar a 320 px.
 - **Versão 40 · revisão 10.2.** A 10.1 trouxe o perfil e a 10.2 o texto do guia e o cartão único. A cada entrega subiram `versao-app.json`, `REVISAO_APP` e o cache do service worker (`40.10.2`), porque a anterior já estava publicada no endereço de teste. Assim o aplicativo de teste se atualiza sozinho ao abrir, sem limpar dados. As verificações das revisões 7 a 10 só tiveram o número de versão esperado atualizado.
 - Na 10.1 havia dois cartões de exemplo ("Inter Mastercard" e "Itaú Visa"). Saíram na 10.2 pela regra "nada que o dono não tenha pode aparecer como se fosse dele".
-- PENDENTE: nome, final e origem do cartão real da Caixa não estão no repositório. "Caixa · Cartão de crédito" é provisório. Ver a pergunta ao coordenador na conversa.
+- Revisão 10.4: os três cartões reais voltaram ao perfil, com os dados confirmados pelo coordenador. O cartão provisório da 10.2 saiu. `ponte_itens` tem um item por banco (Caixa, Inter, Itaú, Digio), a forma "itens por banco" já coberta por `tests/revisao10.mjs`. Com a função nova implantada, a primeira puxada grava a instituição certa nas contas e nos cartões. [Captura dos cartões](docs/revisao10/perfil-carteira-real-cartoes.png).
+- PENDENTE: o coordenador confirmou `banco` e `instituicao` dos cartões, mas não citou `instituicaoPonte`. As contas do perfil têm `instituicaoPonte` "MeuPluggy" e os cartões não. As duas formas dão o mesmo resultado na tela e estão cobertas pelos testes.
 
 ## Item 13 · título "Diária" (revisão 10.3, decisão do dono)
 
@@ -105,5 +106,5 @@ O quadro da tela Hoje que se chamava "De onde veio" agora se chama **Diária**. 
 
 - `npm test` terminou com código 0: compilação, PWA, sincronização, banco local, ponte simulada, revisões 6 a 10 em fontes e minificado, e demonstração.
 - `deno check supabase/functions/puxar-banco/index.ts` terminou com código 0. Deno 2.9.9.
-- SHA-256 do `app.min.js` entregue e testado por HTTP (revisão 10.3): `549a526310016315108f9aec418a1b4184389eb05f118874dc7a8a3d1dad69ff`.
+- SHA-256 do `app.min.js` entregue e testado por HTTP (revisão 10.4): `d0d039b9d829769cd0a24ad8cc9258c8eae8f4df90ca9e4b537c4aa2c861a9e2`.
 - Nenhuma mudança de SQL. Sem implantação, sem alteração da `main` e sem acesso ao repositório oficial ou às contas reais.

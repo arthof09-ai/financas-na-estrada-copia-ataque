@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 10 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===10.3")
+    assert ev("REVISAO_APP===10.4")
     def sem_agregador(onde="body"):
         texto=p.inner_text(onde)
         assert "pluggy" not in texto.lower(), texto
@@ -145,7 +145,9 @@ with sync_playwright() as pw:
     p.wait_for_function("perfilDemo===3 && S.contas.length===4 && !navegando && !agendado")
     assert ev("""S.contas.length===4 && S.contas.every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy') &&
       S.contas.map(c=>c.nome).join('|')==='Caixa · Poupança final 3605-0|Inter · Corrente final 4726-5|Itaú|Digio Uber Conta' &&
-      S.cartoes.length===1 && S.cartoes.every(c=>c.banco==='MeuPluggy' && c.instituicaoPonte==='MeuPluggy') && !S.investimentos.length""")
+      S.cartoes.length===3 && S.cartoes.every(c=>c.banco==='MeuPluggy' && c.instituicao==='' && c.ponteId) &&
+      S.cartoes.map(c=>[c.id,c.nome,c.final,c.vencDia].join('/')).join('|')===
+        'carga0034/Caixa Visa Gold/4380/28|pluggy-cartoes-demo-inter/Inter MASTERCARD/6607/12|pluggy-cartoes-demo-itau/Itaú MASTERCARD/4668/10' && !S.investimentos.length""")
     toque('.barra-baixo [data-go="hoje"]')
     assert ev("UI.secao==='hoje' && !!$('.hero')")
     sem_agregador()
@@ -167,9 +169,15 @@ with sync_playwright() as pw:
         p.set_viewport_size({"width":390,"height":1500})
         p.wait_for_timeout(300)
         p.screenshot(path="docs/revisao10/perfil-carteira-real.png")
+        p.locator('#tela-contas .identidade img[src$="/caixa.png"]').nth(1).scroll_into_view_if_needed()
+        p.wait_for_timeout(300)
+        p.screenshot(path="docs/revisao10/perfil-carteira-real-cartoes.png")
         p.set_viewport_size({"width":320,"height":740})
-    # Cartão da Caixa com logo; nenhum cartão inventado.
-    assert ev("""$$('#tela-contas .identidade').filter(e=>$('img',e)?.src.endsWith('/caixa.png')).length===2""")
+    # Nenhum atraso inventado nos cartões do exemplo.
+    assert ev("S.cartoes.every(c=>!vencimentoCartao(c,hojeISO()).estado || vencimentoCartao(c,hojeISO()).estado!=='atrasado')")
+    # Os três cartões reais com a logo e a cor do banco; nenhum cartão inventado.
+    assert ev("""S.cartoes.map(c=>identidadeBanco(c).arquivo).join()==='caixa,inter,itau' &&
+      ['caixa','inter','itau'].every(k=>$$('#tela-contas .identidade').filter(e=>$('img',e)?.src.endsWith('/'+k+'.png')).length===2)""")
     toque('.barra-baixo [data-go="lancamentos"]')
     assert ev("$$('.selo-banco').some(e=>e.textContent==='Digio' && $('img',e).src.endsWith('/digio.png'))")
     sem_agregador()
@@ -186,7 +194,9 @@ with sync_playwright() as pw:
     toque('#guiaSeguir')
     fonte=Path("app.min.js").read_text() if mini else check_output(["node","--input-type=module","-e","import {fontes} from './fontes.mjs';process.stdout.write(fontes())"]).decode()
     import re
-    visiveis=[t for t in re.findall(r">([^<>]*)<", fonte) if "pluggy" in t.lower()]
+    # Texto entre etiquetas HTML; trechos com sinais de código são expressões, não texto.
+    visiveis=[t for t in re.findall(r">([^<>]*)<", fonte) if "pluggy" in t.lower() and not re.search(r'[(){}="]', t)]
+    assert not [t for t in re.findall(r'"([^"\n]{0,200})"', fonte) if re.search(r"(?i)\bmeu ?pluggy\b|\bpela pluggy\b", t) and " " in t]
     assert not visiveis, visiveis
     assert 'href="https://meu.pluggy.ai/"' in fonte
     # Os outros perfis continuam como estavam.

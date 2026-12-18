@@ -83,7 +83,7 @@ function criarDemo() {
     valor: 275,
     vencDia: Math.min(31, d + 2),
   });
-  if (perfilDemo === PERFIL_CARTEIRA_REAL) carteiraReal(dia);
+  if (perfilDemo === PERFIL_CARTEIRA_REAL) carteiraReal(dia, d, mes);
   else carteiraExemplo(dia, d, mes);
   S.historico.push({ mes: "2025-08", total: 8050.33, dias: 22, km: 3128 });
   S.recordesBase.push({
@@ -119,8 +119,7 @@ function carteiraExemplo(dia, d, mes) {
     atualizadoEm: dia,
   });
 }
-function carteiraReal(dia) {
-  const d = +dia.slice(8);
+function carteiraReal(dia, d, mes) {
   // Como a ponte gravou em produção: banco e rótulo com o nome do agregador,
   // a instituição certa só no nome. Saldos e faturas são fictícios.
   const daPonte = (id, ponte, extra) => ({
@@ -148,14 +147,38 @@ function carteiraReal(dia) {
       saldo: 212.5,
     }),
   );
-  // Único cartão confirmado no contexto do dono: o da Caixa (fica com a mãe
-  // dele). Nome e final reais não estão no repositório; fatura fictícia.
-  // Nenhum cartão que o dono não tem aparece como se fosse dele.
+  // Os três cartões do dono como estão no estado real (confirmado pelo
+  // coordenador no servidor em 18/12/2026): criados pela ponte, nome, final e
+  // vencimento reais, banco "MeuPluggy" e instituicao vazio. Faturas fictícias.
+  // Fatura já vencida no mês do teste aparece paga: o exemplo não inventa
+  // atraso que o dono não tem.
+  const cartao = (id, ponte, extra) => ({
+    id: id ?? "pluggy-" + ponte,
+    banco: "MeuPluggy",
+    instituicao: "",
+    ponteId: "pluggy-" + ponte,
+    atualizadoEm: dia,
+    ...extra,
+    ...(extra.vencDia < d ? { pagoCiclo: mes } : {}),
+  });
   S.cartoes.push(
-    daPonte("demo-cartao-caixa", "cartoes-demo-caixa", {
-      nome: "Caixa · Cartão de crédito",
-      vencDia: Math.min(31, d + 5),
-      fatura: 414,
+    cartao("carga0034", "cartoes-demo-caixa", {
+      nome: "Caixa Visa Gold",
+      final: "4380",
+      vencDia: 28,
+      fatura: 612.4,
+    }),
+    cartao(null, "cartoes-demo-inter", {
+      nome: "Inter MASTERCARD",
+      final: "6607",
+      vencDia: 12,
+      fatura: 389.15,
+    }),
+    cartao(null, "cartoes-demo-itau", {
+      nome: "Itaú MASTERCARD",
+      final: "4668",
+      vencDia: 10,
+      fatura: 247.8,
     }),
   );
   // Movimento a confirmar gravado com o agregador: o Extrato usa a conta ligada.
