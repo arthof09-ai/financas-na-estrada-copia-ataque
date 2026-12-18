@@ -850,19 +850,19 @@ function avisosVencimento() {
       out.push({
         nivel: "vermelho",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeCadastro(c))}${c.final ? " final " + esc(c.final) : ""}</b> venceu dia ${dataCurta(v.due)} (${fmt(c.fatura)}).`,
       });
     else if (v.estado === "hoje")
       out.push({
         nivel: "vermelho",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeCadastro(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence <b>HOJE</b> (${fmt(c.fatura)}).`,
       });
     else if (v.estado === "perto")
       out.push({
         nivel: "amarelo",
         acao,
-        html: `${seloBanco(c)}A fatura do <b>${esc(nomeProduto(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).`,
+        html: `${seloBanco(c)}A fatura do <b>${esc(nomeCadastro(c))}${c.final ? " final " + esc(c.final) : ""}</b> vence em <b>${v.dias} dia${v.dias === 1 ? "" : "s"}</b> (${fmt(c.fatura)}).`,
       });
   }
   for (const c of S.compromissos) {
@@ -1578,7 +1578,7 @@ function botoesForm(idPrefixo, existe) {
 function formConta(id) {
   const c = id ? S.contas.find((x) => x.id === id) : { nome: "", saldo: 0 };
   abrirModal(`<h3>${id ? "Editar conta" : "Nova conta"}</h3>
-    <div class="campo"><label>Nome (ex.: Caixa · Poupança final 3605-0)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c) : "")}"></div>
+    <div class="campo"><label>Nome (ex.: Caixa · Poupança final 3605-0)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeCadastro(c) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Saldo (R$)</label><input id="fSaldo" type="number" inputmode="decimal" step="0.01" value="${c.saldo ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
@@ -1615,7 +1615,7 @@ function formConta(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar conta?",
-        `A conta "${nomeProduto(c)}" será apagada (o dinheiro lançado no dia a dia não muda).`,
+        `A conta "${nomeCadastro(c)}" será apagada (o dinheiro lançado no dia a dia não muda).`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -1630,7 +1630,7 @@ function formCartao(id) {
     ? S.cartoes.find((x) => x.id === id)
     : { nome: "", final: "", vencDia: 10, fatura: 0 };
   abrirModal(`<h3>${id ? "Editar cartão" : "Novo cartão"}</h3>
-    <div class="campo"><label>Nome (ex.: Caixa Visa Gold)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c) : "")}"></div>
+    <div class="campo"><label>Nome (ex.: Caixa Visa Gold)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeCadastro(c) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Final do cartão (4 números)</label><input id="fFinal" type="text" inputmode="numeric" maxlength="4" value="${esc(c.final)}"></div>
     <div class="campo"><label>Dia do vencimento da fatura</label><input id="fVenc" type="number" min="1" max="31" value="${c.vencDia}"></div>
@@ -1662,7 +1662,7 @@ function formCartao(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar cartão?",
-        `O cartão "${nomeProduto(c)}" será apagado.`,
+        `O cartão "${nomeCadastro(c)}" será apagado.`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -1677,7 +1677,7 @@ function formInv(id) {
     ? S.investimentos.find((x) => x.id === id)
     : { nome: "", valor: 0 };
   abrirModal(`<h3>${id ? "Editar investimento" : "Novo investimento"}</h3>
-    <div class="campo"><label>Nome (ex.: CDB Inter)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeProduto(c, true) : "")}"></div>
+    <div class="campo"><label>Nome (ex.: CDB Inter)</label><input id="fNome" type="text" maxlength="60" value="${esc(c.nome ? nomeCadastro(c, true) : "")}"></div>
     ${campoBanco(c)}
     <div class="campo"><label>Valor (R$)</label><input id="fValor" type="number" inputmode="decimal" step="0.01" value="${c.valor ?? ""}"></div>
     ${botoesForm("f", !!id)}`);
@@ -1715,7 +1715,7 @@ function formInv(id) {
     $("#fApagar").onclick = () =>
       confirmar(
         "Apagar investimento?",
-        `"${nomeProduto(c, true)}" será apagado.`,
+        `"${nomeCadastro(c, true)}" será apagado.`,
         "Apagar",
         () => {
           registarApagado(id);
@@ -2825,7 +2825,7 @@ let sb = null,
    abrir e de 5 em 5 minutos; se houver versão nova, ele próprio se
    recarrega na versão nova. Ninguém precisa de limpar nada à mão. */
 const BUILD_APP = 40,
-  REVISAO_APP = 10.4;
+  REVISAO_APP = 10.5;
 async function verificarVersaoApp() {
   try {
     const r = await fetch("versao-app.json?cb=" + Date.now(), {

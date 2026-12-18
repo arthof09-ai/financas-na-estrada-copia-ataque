@@ -42,7 +42,13 @@ with sync_playwright() as pw:
         p.locator(seletor).first.tap()
         p.wait_for_function('!navegando && !agendado')
     print("Revisão 10 ·", "minificado" if mini else "fontes")
-    assert ev("REVISAO_APP===10.4")
+    assert ev("REVISAO_APP===10.5")
+    # Revisão 10.5: o nome do produto vendido não pode ser escondido pelo
+    # nome dos cadastros (as duas funções tinham o mesmo nome na revisão 10).
+    assert ev("nomeProduto()==='bolo de pote' && nomeProdutoTitulo()==='Bolo de pote' && nomeCadastro({nome:'MeuPluggy · 12345'})==='12345'")
+    ev("S.settings.produtoNome='brigadeiro'")
+    assert ev("nomeProduto()==='brigadeiro'")
+    ev("S.settings.produtoNome='bolo de pote'")
     def sem_agregador(onde="body"):
         texto=p.inner_text(onde)
         assert "pluggy" not in texto.lower(), texto
